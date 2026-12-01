@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+build/
+dist/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local data and model artifacts
+/data/processed/*
+!/data/processed/.gitkeep
+/outputs/
+/wandb/
+
+# Local environment and operating-system files
+.env
+.DS_Store
