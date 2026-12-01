@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt
 from astroconcepts.utils import load_data
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Using device: {DEVICE}")
 LATENT_DIM = 2
 BATCH_SIZE = 64
 EPOCHS = 30
