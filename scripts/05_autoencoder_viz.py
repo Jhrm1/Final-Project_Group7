@@ -2,9 +2,8 @@
 05_autoencoder_viz.py
 Owner: Group D
 Purpose: Train a text autoencoder on TF-IDF, visualize 2D latent space.
-Run: python scripts/05_autoencoder_viz.py
+Run: python 05_autoencoder_viz.py
 """
-from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
@@ -12,7 +11,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.decomposition import TruncatedSVD
 import matplotlib.pyplot as plt
-from astroconcepts.utils import load_data
+from utils import load_data
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 LATENT_DIM = 2
@@ -96,16 +95,9 @@ def main():
     plt.ylabel("Latent dim 2")
     plt.legend(markerscale=5)
     plt.tight_layout()
-    output_path = (
-        Path(__file__).resolve().parents[1]
-        / "reports"
-        / "figures"
-        / "autoencoder_latent.png"
-    )
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(output_path, dpi=150)
+    plt.savefig("autoencoder_latent.png", dpi=150)
     plt.show()
-    print(f"Saved plot to {output_path}")
+    print("Saved plot to autoencoder_latent.png")
 
 if __name__ == "__main__":
     main()

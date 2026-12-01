@@ -2,7 +2,8 @@
 03_rnn_lstm_gru.py
 Owner: Group B
 Purpose: LSTM / GRU for multi-label classification.
-Run: python scripts/03_rnn_lstm_gru.py
+Run: python 03_rnn_lstm_gru.py
+Note: Ensure utils.py is in the same directory.
 """
 import os
 import numpy as np
@@ -10,12 +11,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 from collections import Counter
-from astroconcepts.utils import (
-    evaluate_model,
-    get_label_frequency_vector,
-    load_data,
-    print_metrics,
-)
+from utils import load_data, evaluate_model, get_label_frequency_vector, print_metrics
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MAX_LEN = 256
@@ -79,8 +75,14 @@ def build_vocab(texts, max_vocab=50000):
 
 def train_rnn(rnn_type="lstm"):
     print(f"=== Training {rnn_type.upper()} ===")
-    train_texts, train_labels, mlb = load_data("train")
-    test_texts, test_labels, _ = load_data("test")
+    cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_cache")
+    train_texts, train_labels, mlb = load_data("train", cache_dir=cache_dir)
+    test_texts, test_labels, _ = load_data("test", cache_dir=cache_dir)
+    if not train_texts:
+        raise ValueError(
+            f"No training records loaded from {os.path.join(cache_dir, 'train.jsonl')}. "
+            "Run 01_split_data.py to regenerate the data splits."
+        )
     freq = get_label_frequency_vector(train_labels)
 
     vocab = build_vocab(train_texts)
