@@ -21,17 +21,14 @@ On Windows, activate the environment with `.venv\Scripts\activate`.
 
 ## Data
 
-The scripts use the Hugging Face dataset `adsabs/SciX_UAT_keywords`. Generate
-the deterministic 85/5/10 train/validation/test splits with:
+The experiments use the fixed, label-stratified SciX UAT splits committed in
+`data/data_cache/`. The shared loader reads the cached JSONL files.
+Set `ASTROCONCEPTS_CACHE` to use a copy of those files elsewhere.
 
-```bash
-python scripts/01_split_data.py
-```
-
-The splits and cached label metadata are written to `data/processed/`, which is
-git-ignored. If the cache is missing, the shared loader can download the source
-dataset and generate the splits automatically. To use a cache elsewhere, set
-`ASTROCONCEPTS_CACHE` to its path.
+To regenerate splits deliberately from `adsabs/SciX_UAT_keywords`, run
+`python scripts/01_split_data.py`. For comparable experiments, use the committed
+splits, which hold out about 15% for testing and use a validation set drawn from
+the remaining records.
 
 ## Run experiments
 
@@ -48,6 +45,35 @@ The RNN and autoencoder scripts use CUDA when available. AstroBERT fine-tuning
 can require substantial memory and downloads the pretrained model on first use.
 Metrics are saved under `reports/metrics/`, figures under `reports/figures/`,
 and model checkpoints under the ignored `outputs/` directory.
+
+## Group B RNN runs
+
+Run from the repository root. Use the committed split files in
+`data/data_cache/`: 16,475 train, 1,899 validation, and 3,328 test records with
+1,864 labels. Set `ASTROCONCEPTS_CACHE` if you staged those same files elsewhere.
+The RNN training command uses the training split to build the vocabulary and
+class weights, then selects checkpoints and thresholds on validation data.
+
+On a CUDA host, verify both models and checkpoint reloads before full training:
+
+```bash
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+python scripts/03_rnn_lstm_gru.py train --model lstm --smoke-batches 2 --require-cuda --output-dir outputs/group-b/smoke-lstm
+python scripts/03_rnn_lstm_gru.py train --model gru --smoke-batches 2 --require-cuda --output-dir outputs/group-b/smoke-gru
+```
+
+For a full run, drop `--smoke-batches 2` and choose a fresh output directory.
+Use `--hidden-dim`, `--num-layers`, `--dropout`, and `--seed` to set the
+architecture and seed. Each run directory includes its configuration and
+fingerprints, validation metrics, learning curve, and checkpoint with vocabulary
+and label order.
+
+After selecting the final runs on validation Macro-F1, evaluate a frozen
+checkpoint using a fresh output directory:
+
+```bash
+python scripts/03_rnn_lstm_gru.py evaluate --checkpoint outputs/group-b/gru-baseline/gru_model.pt --output-dir outputs/group-b/test-gru-baseline
+```
 
 ## Repository layout
 
