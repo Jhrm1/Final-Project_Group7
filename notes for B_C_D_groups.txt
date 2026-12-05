@@ -1,0 +1,116 @@
+"""
+03_rnn_lstm_gru.py
+Owner: Group B
+Purpose: LSTM / GRU for multi-label UAT concept classification.
+
+"""
+
+Implements:
+  * Correct BCEWithLogitsLoss pos_weight = n_neg / n_pos, clipped.
+  * Per-epoch validation loop with val macro-F1 tracking and best-checkpoint
+    selection.
+  * Threshold tuning on val (macro-F1), applied to test.
+  * top1_fallback to match 02_baseline_nb_lr.py post-processing.
+  * Masked mean-pooling over BiLSTM/BiGRU outputs (not last-step).
+  * Full determinism (random / numpy / torch / cuda / cudnn / DataLoader).
+  * Provenance block, rnn_metrics.json, per-model .pt and .npz artifacts,
+    train-curve PNGs.
+  * Optional gradient accumulation (default 1, no behaviour change).
+
+Reads:
+    data/data_cache/{train,val,test}.jsonl
+    data/data_cache/label_list.json
+    (optional) data/data_cache/mlb_classes.json via astroconcepts.utils.load_data
+
+Writes:
+    reports/metrics/rnn_metrics.json
+    reports/models/lstm_per_label_f1.npz, reports/models/gru_per_label_f1.npz
+    reports/models/lstm_model.pt,         reports/models/gru_model.pt
+    reports/figures/11_lstm_train_curve.png, reports/figures/12_gru_train_curve.png
+
+Run:
+    python 03_rnn_lstm_gru.py
+
+
+
+============================================================================
+
+"""
+04_bert_finetune.py
+Owner: Group C
+Purpose: Fine-tune astroBERT / BERT for multi-label UAT concept classification.
+
+Implements:
+  * Threshold-free checkpoint selection (compute_metrics at 0.5), final
+    threshold tuned once on the best checkpoint's val scores.
+  * Class weighting via a WeightedBert wrapper (BCEWithLogitsLoss pos_weight).
+  * top1_fallback + y_pred= passed to evaluate_model for parity with
+    02_baseline_nb_lr.py and 03_rnn_lstm_gru.py.
+  * Full determinism (random/numpy/torch/cuda/cudnn + data_seed).
+  * fp16 on GPU; corrected warmup_steps (~6% of total steps).
+  * EarlyStoppingCallback(patience=3).
+  * Saves bert_metrics.json (compressed per-label F1), bert_per_label_f1.npz,
+    bert_predictions_test.npz, figures/13_astrobert_train_curve.png.
+  * Saves tokenizer + label_list.json inside ./best_astrobert/ so Group D's
+    06_lime_shap.py can load everything from one directory.
+  * AutoTokenizer / AutoModel fallback from astroBERT to bert-base-uncased
+    with a loud warning.
+  * Provenance block (git SHA, transformers version, GPU, params, etc.).
+
+Reads:
+    data_cache/{train,val,test}.jsonl
+    data_cache/label_list.json
+
+Writes:
+    bert_metrics.json
+    bert_per_label_f1.npz
+    bert_predictions_test.npz
+    best_astrobert/          (model + config + tokenizer + label_list.json)
+    bert_ckpt/               (Trainer checkpoints; kept to 2)
+    figures/13_astrobert_train_curve.png
+
+Run:
+    python 04_bert_finetune.py
+"""
+
+============================================================================================
+
+"""
+05_autoencoder_viz.py
+Owner: Group D
+Purpose: Text autoencoder on TF-IDF+SVD, 2D latent-space visualisation of
+         UAT-concept separability, colored by dominant label.
+
+Produces two views:
+  (a) 2-D AE bottleneck (faithful to proposal §5's "compressed to 2D").
+  (b) 32-D AE bottleneck projected to 2-D with UMAP (stronger view; the
+      report's analysis section should lead with this).
+
+Implements:
+  * Dominant-label coloring (top-15 labels + "other"), as proposal §5 asks
+    ("color-coded by the most frequent UAT category of each abstract").
+  * Row-wise L2 normalization of SVD output before AE (MSE is scale-dominated
+    otherwise; without it the latent only reconstructs the first ~5 components).
+  * AE-internal 10% validation split + early stopping on val recon loss.
+  * Train AE on train, project test split for the headline plot (honest:
+    reveals whether the unsupervised representation generalises).
+  * Deterministic DataLoader (generator=); full seed coverage.
+  * SVD explained-variance printed and recorded; auto-warns if < 5%.
+  * Saves AE weights, latent arrays, metrics, and figures under reports/.
+  * matplotlib Agg backend (no plt.show(), safe on headless GCP VM).
+
+Reads:
+    data/data_cache/{train,test}.jsonl
+    data/data_cache/label_list.json
+
+Writes:
+    reports/figures/14a_ae_latent_2d.png
+    reports/figures/14b_ae_latent_32d_umap.png
+    reports/figures/14c_ae_recon_curve.png
+    reports/models/ae_model_*.pt
+    reports/models/ae_latent_*.npy
+    reports/metrics/autoencoder_metrics.json
+
+Run:
+    pip install umap-learn   # optional; t-SNE fallback used if absent
+    python 05_autoencoder_viz.py
