@@ -1,5 +1,5 @@
-torch>=2.0
-transformers>=4.40
+torch>=2.3
+transformers==4.46.3
 accelerate>=1.1.0
 datasets>=2.18
 scikit-learn>=1.3
@@ -8,4 +8,5 @@ scipy
 lime
 shap
 matplotlib
-accelerate>=1.1.0
+iterative-stratification
+umap-learn
