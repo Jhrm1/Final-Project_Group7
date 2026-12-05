@@ -5,6 +5,7 @@ Purpose: TF-IDF + Naive Bayes / Logistic Regression baseline.
 Run: python 02_baseline_nb_lr.py
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,11 @@ from sklearn.metrics import f1_score
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
-from utils import load_data, evaluate_model, get_label_frequency_vector, print_metrics
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from astroconcepts.utils import (
+    load_data, evaluate_model, get_label_frequency_vector, print_metrics,
+)
 
 NB_GRID = np.logspace(-8, -0.1, 40)
 LR_GRID = np.arange(0.05, 0.95, 0.05)
@@ -140,7 +145,11 @@ def main():
         },
     }
 
-    output_path = Path(__file__).resolve().parent / "baseline_metrics.json"
+    output_path = (
+        Path(__file__).resolve().parents[1]
+        / "reports" / "metrics" / "baseline_metrics.json"
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, allow_nan=False)
         f.write("\n")

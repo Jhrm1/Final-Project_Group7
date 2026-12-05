@@ -9,11 +9,15 @@ Run: pip install iterative-stratification
 """
 import os
 import json
+import sys
+from pathlib import Path
 import numpy as np
 from datasets import load_dataset
 from sklearn.preprocessing import MultiLabelBinarizer
 from iterstrat.ml_stratifiers import MultilabelStratifiedShuffleSplit
-from utils import _write_jsonl, _normalize_record, LOCAL_CACHE_DIR
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from astroconcepts.utils import _write_jsonl, _normalize_record, LOCAL_CACHE_DIR
 
 HF_DATASET_NAME = "adsabs/SciX_UAT_keywords"
 SEED = 42

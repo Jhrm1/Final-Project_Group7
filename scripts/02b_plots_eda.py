@@ -4,7 +4,7 @@ Owner: Group A
 Purpose: Produce all EDA and baseline-comparison figures from
          baseline_metrics.json + all cached data splits.
 Run: python 02b_plots_eda.py
-Outputs (in figures/ next to this script):
+Outputs (in reports/figures/ at the project root):
     fig1_label_distribution_loglog.png
     fig2_text_length_distribution.png
     fig3_labels_per_document.png
@@ -22,11 +22,15 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 from collections import Counter
 from pathlib import Path
-from utils import load_data
+import sys
+
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_DIR / "src"))
+from astroconcepts.utils import LOCAL_CACHE_DIR, load_data
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-FIG_DIR = SCRIPT_DIR / "figures"
-METRICS_PATH = SCRIPT_DIR / "baseline_metrics.json"
+FIG_DIR = PROJECT_DIR / "reports" / "figures"
+METRICS_PATH = PROJECT_DIR / "reports" / "metrics" / "baseline_metrics.json"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 mpl.rcParams.update({
@@ -46,7 +50,9 @@ def load_metrics(path=METRICS_PATH):
 
 
 def load_split(split):
-    texts, labels, _ = load_data(split, return_mlb=False)
+    texts, labels, _ = load_data(
+        split, cache_dir=LOCAL_CACHE_DIR, return_mlb=False
+    )
     return texts, labels
 
 # ---------------------------------------------------------------------------
