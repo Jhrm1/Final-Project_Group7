@@ -6,6 +6,7 @@ Purpose: LSTM / GRU for multi-label UAT concept classification.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -14,9 +15,13 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from dataclasses import asdict, dataclass
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
+import sklearn
+from sklearn.metrics import f1_score
 import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
@@ -25,6 +30,7 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 from astroconcepts.utils import (
     LOCAL_CACHE_DIR,
+    SPLIT_FILES,
     load_data,
     evaluate_model,
     get_label_frequency_vector,
@@ -47,7 +53,6 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 MAX_LEN = 256
 EMBED_DIM = 200
-HIDDEN_DIM = 128
 BATCH_SIZE = 32
 GRAD_ACCUM_STEPS = 1              # proposal §10: raise to 4 or 8 if GPU OOM
 EPOCHS_MAX = 25                   # upper bound; early stopping does the real work
@@ -56,6 +61,17 @@ LR = 1e-3
 WEIGHT_DECAY = 0.0
 POS_WEIGHT_CLIP = (1.0, 100.0)    # inverse-freq ratio is ~5500 at the extreme Tail
 SEED = 42
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    model: str
+    hidden_dim: int = 128
+    num_layers: int = 1
+    dropout: float = 0.3
+    seed: int = SEED
+    epochs: int = EPOCHS_MAX
+    smoke_batches: int | None = None
 
 # Threshold grid for tuning macro-F1 on val (same scale as 02_baseline_nb_lr.py
 # LR_GRID so the two files use a comparable operating point).
@@ -75,12 +91,6 @@ def set_seed(seed: int) -> None:
         torch.use_deterministic_algorithms(True, warn_only=True)
     except Exception:
         pass
-
-
-def _data_loader_generator():
-    g = torch.Generator()
-    g.manual_seed(SEED)
-    return g
 
 
 # ---------------------------------------------------------------------------
@@ -122,12 +132,15 @@ def build_vocab(texts, max_vocab: int = 50_000) -> dict:
 # ---------------------------------------------------------------------------
 class RNNClassifier(nn.Module):
     def __init__(self, vocab_size, embed_dim, hidden_dim, num_labels,
-                 rnn_type="lstm", pad_idx=0, dropout=0.3):
+                 rnn_type="lstm", pad_idx=0, dropout=0.3, num_layers=1):
         super().__init__()
         self.pad_idx = pad_idx
         self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=pad_idx)
         RNN = nn.LSTM if rnn_type == "lstm" else nn.GRU
-        self.rnn = RNN(embed_dim, hidden_dim, batch_first=True, bidirectional=True)
+        self.rnn = RNN(
+            embed_dim, hidden_dim, num_layers=num_layers,
+            batch_first=True, bidirectional=True,
+        )
         self.dropout = nn.Dropout(dropout)
         self.fc = nn.Linear(hidden_dim * 2, num_labels)
 
@@ -170,12 +183,13 @@ def predict_scores(model, loader):
     return np.vstack(out)
 
 
-def tune_threshold(y_true, y_score, grid=THRESHOLD_GRID):
-    from sklearn.metrics import f1_score
+def tune_threshold(y_true, y_score, grid=THRESHOLD_GRID, *, fallback=True):
     best_t, best_f1 = float(grid[0]), -1.0
     for t in grid:
-        f1 = f1_score(y_true, (y_score >= t).astype(int),
-                      average="macro", zero_division=0)
+        y_pred = (y_score >= t).astype(int)
+        if fallback:
+            y_pred = top1_fallback(y_score, y_pred)
+        f1 = f1_score(y_true, y_pred, average="macro", zero_division=0)
         if f1 > best_f1:
             best_t, best_f1 = float(t), float(f1)
     return best_t, best_f1
@@ -197,8 +211,8 @@ def _git_sha():
             ["git", "rev-parse", "HEAD"],
             cwd=HERE, stderr=subprocess.DEVNULL,
         ).decode().strip()
-    except Exception:
-        return None
+    except (OSError, subprocess.CalledProcessError):
+        return os.environ.get("ASTROCONCEPTS_SOURCE_REVISION")
 
 
 def _sha256_of_file(path):
@@ -212,21 +226,34 @@ def _sha256_of_file(path):
     return h.hexdigest()
 
 
+def split_fingerprints():
+    return {
+        split: _sha256_of_file(Path(LOCAL_CACHE_DIR) / filename)
+        for split, filename in SPLIT_FILES.items()
+    }
+
+
 def build_provenance(mlb):
     return {
         "script": "03_rnn_lstm_gru.py",
         "owner": "Group B",
         "git_sha": _git_sha(),
+        "command": [sys.executable, *sys.argv],
+        "script_sha256": _sha256_of_file(__file__),
+        "utils_sha256": _sha256_of_file(PROJECT_DIR / "src/astroconcepts/utils.py"),
+        "split_sha256": split_fingerprints(),
         "python": sys.version.split()[0],
         "numpy": np.__version__,
-        "torch": torch.__version__,
+        "torch": str(torch.__version__),
+        "sklearn": sklearn.__version__,
+        "cuda_version": torch.version.cuda,
         "cuda_available": bool(torch.cuda.is_available()),
         "device_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "run_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "seed": SEED,
         "max_len": MAX_LEN,
         "embed_dim": EMBED_DIM,
-        "hidden_dim": HIDDEN_DIM,
+        "hidden_dim": RunConfig.hidden_dim,
         "batch_size": BATCH_SIZE,
         "grad_accum_steps": GRAD_ACCUM_STEPS,
         "effective_batch_size": BATCH_SIZE * GRAD_ACCUM_STEPS,
@@ -252,7 +279,7 @@ def _histogram_10(arr):
             "counts": [int(c) for c in counts]}
 
 
-def _json_metrics(metrics, per_label_f1_npz, model_name):
+def _json_metrics(metrics, per_label_f1_npz):
     out = {}
     for k, v in metrics.items():
         if isinstance(v, np.ndarray):
@@ -282,39 +309,41 @@ def _json_metrics(metrics, per_label_f1_npz, model_name):
 # ---------------------------------------------------------------------------
 # Training loop
 # ---------------------------------------------------------------------------
-def train_rnn(rnn_type: str,
-              train_texts, train_labels,
-              val_texts, val_labels,
-              test_texts, test_labels,
-              vocab, mlb, freq, n_train, provenance):
-    print(f"\n{'=' * 60}\n=== Training {rnn_type.upper()} ===\n{'=' * 60}")
-    set_seed(SEED)  # re-seed before each model so LSTM and GRU see identical init
+def create_model(model_settings):
+    return RNNClassifier(**model_settings).to(DEVICE)
+
+
+def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
+              vocab, classes, freq, provenance, output_dir=None):
+    rnn_type = config.model
+    print(f"\n{'=' * 60}\n=== Training {rnn_type.upper()} on {DEVICE} ===\n{'=' * 60}")
+    set_seed(config.seed)
 
     train_ds = TextDataset(train_texts, train_labels, vocab)
     val_ds = TextDataset(val_texts, val_labels, vocab)
-    test_ds = TextDataset(test_texts, test_labels, vocab)
-
     train_loader = DataLoader(
         train_ds, batch_size=BATCH_SIZE, shuffle=True,
-        generator=_data_loader_generator(), num_workers=0,
+        generator=torch.Generator().manual_seed(config.seed), num_workers=0,
     )
     val_loader = DataLoader(
         val_ds, batch_size=BATCH_SIZE * 2, shuffle=False, num_workers=0,
     )
-    test_loader = DataLoader(
-        test_ds, batch_size=BATCH_SIZE * 2, shuffle=False, num_workers=0,
-    )
-
-    model = RNNClassifier(
-        len(vocab), EMBED_DIM, HIDDEN_DIM, len(mlb.classes_),
-        rnn_type=rnn_type, pad_idx=vocab["<pad>"],
-    ).to(DEVICE)
-
+    model_settings = {
+        "vocab_size": len(vocab),
+        "embed_dim": EMBED_DIM,
+        "hidden_dim": config.hidden_dim,
+        "num_labels": len(classes),
+        "rnn_type": rnn_type,
+        "pad_idx": vocab["<pad>"],
+        "dropout": config.dropout,
+        "num_layers": config.num_layers,
+    }
+    model = create_model(model_settings)
     optimizer = torch.optim.Adam(
         model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY,
     )
 
-    pos_weight_np = compute_pos_weight(freq, n_train)
+    pos_weight_np = compute_pos_weight(freq, len(train_texts))
     pos_weight = torch.tensor(pos_weight_np, dtype=torch.float32).to(DEVICE)
     print(f"pos_weight: min={pos_weight_np.min():.3f} "
           f"median={np.median(pos_weight_np):.3f} "
@@ -326,14 +355,18 @@ def train_rnn(rnn_type: str,
     best_val_macro_f1 = -1.0
     best_epoch = 0
     best_state = None
+    best_threshold = None
     epochs_since_improvement = 0
 
-    for epoch in range(1, EPOCHS_MAX + 1):
+    # The no-argument workflow retains the historical validation threshold rule.
+    use_fallback = output_dir is not None
+    train_steps = min(len(train_loader), config.smoke_batches or len(train_loader))
+    for epoch in range(1, config.epochs + 1):
         model.train()
         total_loss = 0.0
         optimizer.zero_grad()
 
-        for step, (x, y) in enumerate(train_loader, start=1):
+        for step, (x, y) in enumerate(islice(train_loader, train_steps), start=1):
             x, y = x.to(DEVICE), y.to(DEVICE)
             logits = model(x)
             loss = criterion(logits, y) / GRAD_ACCUM_STEPS
@@ -344,18 +377,20 @@ def train_rnn(rnn_type: str,
             total_loss += loss.item() * GRAD_ACCUM_STEPS
 
         # Flush any remainder
-        if len(train_loader) % GRAD_ACCUM_STEPS != 0:
+        if train_steps % GRAD_ACCUM_STEPS != 0:
             optimizer.step()
             optimizer.zero_grad()
 
-        train_loss = total_loss / max(len(train_loader), 1)
+        train_loss = total_loss / train_steps
 
         # ---- Validation ----
         val_score = predict_scores(model, val_loader)
-        thr_val, val_macro_f1 = tune_threshold(val_labels, val_score)
-        from sklearn.metrics import f1_score
+        thr_val, val_macro_f1 = tune_threshold(val_labels, val_score, fallback=use_fallback)
+        val_pred = (val_score >= thr_val).astype(int)
+        if use_fallback:
+            val_pred = top1_fallback(val_score, val_pred)
         val_micro_f1 = float(f1_score(
-            val_labels, (val_score >= thr_val).astype(int),
+            val_labels, val_pred,
             average="micro", zero_division=0,
         ))
 
@@ -373,6 +408,7 @@ def train_rnn(rnn_type: str,
         if val_macro_f1 > best_val_macro_f1 + 1e-5:
             best_val_macro_f1 = val_macro_f1
             best_epoch = epoch
+            best_threshold = thr_val
             best_state = {k: v.detach().cpu().clone()
                           for k, v in model.state_dict().items()}
             epochs_since_improvement = 0
@@ -383,37 +419,41 @@ def train_rnn(rnn_type: str,
                       f"(no val improvement for {PATIENCE} epochs).")
                 break
 
-    # ---- Load best checkpoint ----
-    if best_state is not None:
-        model.load_state_dict(best_state)
+    if best_state is None:
+        raise RuntimeError("Training produced no best checkpoint")
+    model.load_state_dict(best_state)
     print(f"Best epoch: {best_epoch} (val macro-F1 {best_val_macro_f1:.4f})")
 
-    # ---- Threshold tuned on val, applied to test ----
-    val_score_best = predict_scores(model, val_loader)
-    thr_best, _ = tune_threshold(val_labels, val_score_best)
-
-    test_score = predict_scores(model, test_loader)
-    y_pred = (test_score >= thr_best).astype(int)
-    y_pred = top1_fallback(test_score, y_pred)
-
-    metrics = evaluate_model(
-        test_labels, test_score, y_pred=y_pred,
-        threshold=thr_best, label_freq=freq,
-    )
-    print(f"\n--- {rnn_type.upper()} TEST results (thr={thr_best:.2f}) ---")
-    print_metrics({k: v for k, v in metrics.items() if k != "per_label_f1"})
-
-    # ---- Save artifacts ----
-    model_name = rnn_type.lower()
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    npz_path = MODELS_DIR / f"{model_name}_per_label_f1.npz"
-    pt_path = MODELS_DIR / f"{model_name}_model.pt"
-    torch.save(model.state_dict(), pt_path)
+    model_dir = output_dir if output_dir is not None else MODELS_DIR
+    model_dir.mkdir(parents=True, exist_ok=True)
+    pt_path = model_dir / f"{rnn_type}_model.pt"
+    checkpoint = {
+        "state_dict": best_state,
+        "model_settings": model_settings,
+        "vocab": vocab,
+        "classes": [str(label) for label in classes],
+        "threshold": best_threshold,
+        "max_len": MAX_LEN,
+        "label_freq": freq.tolist(),
+        "split_sha256": provenance["split_sha256"],
+    }
+    torch.save(checkpoint if output_dir is not None else best_state, pt_path)
+    if config.smoke_batches is not None:
+        sample_loader = DataLoader(
+            TextDataset(val_texts[:4], val_labels[:4], vocab), batch_size=4,
+        )
+        restored, _ = load_checkpoint(pt_path)
+        np.testing.assert_allclose(
+            predict_scores(restored, sample_loader),
+            predict_scores(model, sample_loader), rtol=1e-6, atol=1e-7,
+        )
+        print("Checkpoint reload matched validation sample predictions.")
 
     block = {
-        "threshold": float(thr_best),
+        "threshold": float(best_threshold),
         "val_macro_f1_at_best_threshold": float(best_val_macro_f1),
         "best_epoch": int(best_epoch),
+        "parameter_count": sum(p.numel() for p in model.parameters()),
         "train_curve": history,
         "pos_weight_summary": {
             "min": float(pos_weight_np.min()),
@@ -422,16 +462,14 @@ def train_rnn(rnn_type: str,
             "clip": list(POS_WEIGHT_CLIP),
         },
         "checkpoint_path": str(pt_path),
-        "metrics": _json_metrics(metrics, npz_path, model_name),
     }
-
-    # ---- Training-curve figure ----
-    plot_train_curve(history, model_name, rnn_type)
-    return block
+    plot_train_curve(history, rnn_type, output_dir)
+    return block, model, checkpoint
 
 
-def plot_train_curve(history, model_name, rnn_type):
-    FIG_DIR.mkdir(parents=True, exist_ok=True)
+def plot_train_curve(history, rnn_type, output_dir):
+    figure_dir = output_dir if output_dir is not None else FIG_DIR
+    figure_dir.mkdir(parents=True, exist_ok=True)
     epochs = [h["epoch"] for h in history]
     train_loss = [h["train_loss"] for h in history]
     val_macro = [h["val_macro_f1"] for h in history]
@@ -455,7 +493,7 @@ def plot_train_curve(history, model_name, rnn_type):
     lines2, labels2 = ax2.get_legend_handles_labels()
     ax1.legend(lines1 + lines2, labels1 + labels2, loc="center right", frameon=False)
     fig.tight_layout()
-    out = FIG_DIR / f"1{'1' if model_name == 'lstm' else '2'}_{model_name}_train_curve.png"
+    out = figure_dir / f"1{1 if rnn_type == 'lstm' else 2}_{rnn_type}_train_curve.png"
     fig.savefig(out, dpi=200)
     plt.close(fig)
     print(f"  saved {out}")
@@ -464,67 +502,143 @@ def plot_train_curve(history, model_name, rnn_type):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-def main():
-    if not torch.cuda.is_available():
-        print("WARNING: CUDA is not available. Training on CPU will be slow "
-              "(likely 1-2 hours per model). Group B should use the GCP T4 VM.")
+def write_json(path, value):
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(value, f, indent=2, allow_nan=False)
+        f.write("\n")
 
-    print("Loading data ...")
-    train_texts, train_labels, mlb = load_data(
-        "train", cache_dir=LOCAL_CACHE_DIR
+
+def load_checkpoint(path):
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    model = create_model(checkpoint["model_settings"])
+    model.load_state_dict(checkpoint["state_dict"])
+    return model, checkpoint
+
+
+def evaluate_test(model, checkpoint, output_dir):
+    if split_fingerprints() != checkpoint["split_sha256"]:
+        raise ValueError("Current cache does not match the checkpoint's fixed splits")
+    texts, labels, mlb = load_data("test")
+    if list(mlb.classes_) != checkpoint["classes"]:
+        raise ValueError("Current label order does not match the checkpoint")
+    dataset = TextDataset(texts, labels, checkpoint["vocab"], checkpoint["max_len"])
+    scores = predict_scores(model, DataLoader(dataset, batch_size=BATCH_SIZE * 2))
+    threshold = checkpoint["threshold"]
+    predictions = top1_fallback(scores, (scores >= threshold).astype(int))
+    metrics = evaluate_model(
+        labels, scores, y_pred=predictions, threshold=threshold,
+        label_freq=np.asarray(checkpoint["label_freq"]),
     )
-    val_texts, val_labels, _ = load_data("val", cache_dir=LOCAL_CACHE_DIR)
-    test_texts, test_labels, _ = load_data("test", cache_dir=LOCAL_CACHE_DIR)
-    print(f"Train: {len(train_texts)}, Val: {len(val_texts)}, "
-          f"Test: {len(test_texts)}, Labels: {len(mlb.classes_)}")
+    name = checkpoint["model_settings"]["rnn_type"]
+    print(f"\n--- {name.upper()} TEST results (thr={threshold:.2f}) ---")
+    print_metrics({k: v for k, v in metrics.items() if k != "per_label_f1"})
+    return _json_metrics(metrics, output_dir / f"{name}_per_label_f1.npz"), len(texts)
 
-    if not train_texts:
-        raise ValueError("Empty train split — run 01_split_data.py first.")
 
-    freq = get_label_frequency_vector(train_labels)
-    n_train = len(train_texts)
+def positive_int(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return value
 
-    # max_len sanity check against word-count p95 from EDA
-    word_counts = np.array([len(t.split()) for t in train_texts])
-    p95 = int(np.percentile(word_counts, 95))
-    print(f"Train word-count p95 = {p95}. "
-          f"MAX_LEN={MAX_LEN} "
-          f"({'truncates ' + str(int((word_counts > MAX_LEN).mean() * 100)) + '% of train' if p95 > MAX_LEN else 'covers 95% of train'})")
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command")
+    train = commands.add_parser("train", help="Train and select a checkpoint using validation data")
+    train.add_argument("--model", choices=("lstm", "gru"), required=True)
+    train.add_argument("--hidden-dim", type=positive_int, default=RunConfig.hidden_dim)
+    train.add_argument("--num-layers", type=positive_int, default=RunConfig.num_layers)
+    train.add_argument("--dropout", type=float, default=RunConfig.dropout)
+    train.add_argument("--seed", type=int, default=SEED)
+    train.add_argument("--epochs", type=positive_int, default=EPOCHS_MAX)
+    train.add_argument("--output-dir", type=Path, required=True)
+    train.add_argument("--smoke-batches", type=positive_int, help="Cap training steps and verify checkpoint reload")
+    train.add_argument("--require-cuda", action="store_true", help="Fail if CUDA is unavailable")
+    evaluate = commands.add_parser("evaluate", help="Evaluate a frozen checkpoint on the fixed test split")
+    evaluate.add_argument("--checkpoint", type=Path, required=True)
+    evaluate.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    if args.command == "train":
+        if not 0 <= args.dropout < 1:
+            train.error("--dropout must be in [0, 1)")
+        if not 0 <= args.seed < 2**32:
+            train.error("--seed must be in [0, 2**32)")
+        if args.require_cuda and DEVICE.type != "cuda":
+            train.error("CUDA is required but unavailable")
+    return args
+
+
+def main():
+    args = parse_args()
+    if args.command == "evaluate":
+        model, checkpoint = load_checkpoint(args.checkpoint)
+        args.output_dir.mkdir(parents=True, exist_ok=False)
+        metrics, count = evaluate_test(model, checkpoint, args.output_dir)
+        write_json(args.output_dir / "test_metrics.json", {
+            "checkpoint": str(args.checkpoint),
+            "checkpoint_sha256": _sha256_of_file(args.checkpoint),
+            "test_records": count,
+            "threshold": checkpoint["threshold"],
+            "metrics": metrics,
+        })
+        return
+
+    print("Loading the fixed train and validation splits ...")
+    train_texts, train_labels, mlb = load_data("train")
+    val_texts, val_labels, _ = load_data("val")
+    if not train_texts or not val_texts:
+        raise ValueError("The fixed train and validation splits must both contain records")
 
     vocab = build_vocab(train_texts)
-    print(f"Vocab size: {len(vocab)}")
-
+    freq = get_label_frequency_vector(train_labels)
+    word_counts = np.array([len(text.split()) for text in train_texts])
     provenance = build_provenance(mlb)
-
     results = {
         "provenance": provenance,
         "data": {
             "train_records": len(train_texts),
             "val_records": len(val_texts),
-            "test_records": len(test_texts),
             "num_labels": len(mlb.classes_),
-            "train_word_count_p95": p95,
+            "train_word_count_p95": int(np.percentile(word_counts, 95)),
         },
         "models": {},
     }
+    print(f"Train: {len(train_texts)}, Val: {len(val_texts)}, Labels: {len(mlb.classes_)}")
 
-    results["models"]["lstm"] = train_rnn(
-        "lstm", train_texts, train_labels,
-        val_texts, val_labels, test_texts, test_labels,
-        vocab, mlb, freq, n_train, provenance,
-    )
-    results["models"]["gru"] = train_rnn(
-        "gru", train_texts, train_labels,
-        
-        val_texts, val_labels, test_texts, test_labels,
-        vocab, mlb, freq, n_train, provenance,
-    )
+    output_dir = None
+    configs = [RunConfig("lstm"), RunConfig("gru")]
+    if args.command == "train":
+        output_dir = args.output_dir
+        output_dir.mkdir(parents=True, exist_ok=False)
+        config = RunConfig(
+            model=args.model, hidden_dim=args.hidden_dim, num_layers=args.num_layers,
+            dropout=args.dropout, seed=args.seed,
+            epochs=1 if args.smoke_batches is not None else args.epochs,
+            smoke_batches=args.smoke_batches,
+        )
+        configs = [config]
+        provenance.update(seed=config.seed, hidden_dim=config.hidden_dim, epochs_max=config.epochs)
+        write_json(output_dir / "run_config.json", {
+            **results, "config": asdict(config),
+        })
 
-    METRICS_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = METRICS_DIR / "rnn_metrics.json"
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2, allow_nan=False)
-        f.write("\n")
+    for config in configs:
+        block, model, checkpoint = train_rnn(
+            config, train_texts, train_labels, val_texts, val_labels,
+            vocab, mlb.classes_, freq, provenance, output_dir,
+        )
+        block["config"] = asdict(config)
+        if output_dir is None:
+            metrics, count = evaluate_test(model, checkpoint, MODELS_DIR)
+            results["data"]["test_records"] = count
+            block["metrics"] = metrics
+        results["models"][config.model] = block
+
+    metrics_dir = output_dir if output_dir is not None else METRICS_DIR
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    out_path = metrics_dir / "rnn_metrics.json"
+    write_json(out_path, results)
     print(f"\nAll done. Metrics saved to {out_path}")
 
 
