@@ -54,6 +54,7 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MAX_LEN = 256
 EMBED_DIM = 200
 BATCH_SIZE = 32
+PROGRESS_INTERVAL = 50
 GRAD_ACCUM_STEPS = 1              # proposal §10: raise to 4 or 8 if GPU OOM
 EPOCHS_MAX = 25                   # upper bound; early stopping does the real work
 PATIENCE = 3                      # epochs without val macro-F1 improvement
@@ -315,6 +316,7 @@ def create_model(model_settings):
 
 def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
               vocab, classes, freq, provenance, output_dir=None):
+    started_at = time.perf_counter()
     rnn_type = config.model
     print(f"\n{'=' * 60}\n=== Training {rnn_type.upper()} on {DEVICE} ===\n{'=' * 60}")
     set_seed(config.seed)
@@ -339,6 +341,8 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
         "num_layers": config.num_layers,
     }
     model = create_model(model_settings)
+    parameter_count = sum(parameter.numel() for parameter in model.parameters())
+    print(f"Model parameters: {parameter_count:,}")
     optimizer = torch.optim.Adam(
         model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY,
     )
@@ -362,6 +366,7 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
     use_fallback = output_dir is not None
     train_steps = min(len(train_loader), config.smoke_batches or len(train_loader))
     for epoch in range(1, config.epochs + 1):
+        epoch_started_at = time.perf_counter()
         model.train()
         total_loss = 0.0
         optimizer.zero_grad()
@@ -375,6 +380,12 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
                 optimizer.step()
                 optimizer.zero_grad()
             total_loss += loss.item() * GRAD_ACCUM_STEPS
+            if step == 1 or step % PROGRESS_INTERVAL == 0 or step == train_steps:
+                elapsed = time.perf_counter() - epoch_started_at
+                print(
+                    f"Epoch {epoch:02d}/{config.epochs:02d} | train step {step}/{train_steps} "
+                    f"| avg loss {total_loss / step:.4f} | elapsed {elapsed:.1f}s"
+                )
 
         # Flush any remainder
         if train_steps % GRAD_ACCUM_STEPS != 0:
@@ -384,6 +395,7 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
         train_loss = total_loss / train_steps
 
         # ---- Validation ----
+        print(f"Epoch {epoch:02d} | running validation on {len(val_labels):,} records")
         val_score = predict_scores(model, val_loader)
         thr_val, val_macro_f1 = tune_threshold(val_labels, val_score, fallback=use_fallback)
         val_pred = (val_score >= thr_val).astype(int)
@@ -394,8 +406,10 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
             average="micro", zero_division=0,
         ))
 
+        epoch_seconds = time.perf_counter() - epoch_started_at
         history.append({
             "epoch": epoch,
+            "elapsed_seconds": epoch_seconds,
             "train_loss": float(train_loss),
             "val_threshold": float(thr_val),
             "val_macro_f1": float(val_macro_f1),
@@ -403,7 +417,7 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
         })
         print(f"Epoch {epoch:02d} | loss {train_loss:.4f} | "
               f"val macro-F1 {val_macro_f1:.4f} (thr {thr_val:.2f}) | "
-              f"val micro-F1 {val_micro_f1:.4f}")
+              f"val micro-F1 {val_micro_f1:.4f} | epoch time {epoch_seconds:.1f}s")
 
         if val_macro_f1 > best_val_macro_f1 + 1e-5:
             best_val_macro_f1 = val_macro_f1
@@ -453,7 +467,8 @@ def train_rnn(config, train_texts, train_labels, val_texts, val_labels,
         "threshold": float(best_threshold),
         "val_macro_f1_at_best_threshold": float(best_val_macro_f1),
         "best_epoch": int(best_epoch),
-        "parameter_count": sum(p.numel() for p in model.parameters()),
+        "parameter_count": parameter_count,
+        "elapsed_seconds": time.perf_counter() - started_at,
         "train_curve": history,
         "pos_weight_summary": {
             "min": float(pos_weight_np.min()),
