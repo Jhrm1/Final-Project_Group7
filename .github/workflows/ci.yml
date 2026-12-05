@@ -1,0 +1,143 @@
+name: Project checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  project-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Summarize changes to shared data and results
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          {
+            echo '### Shared data and results'
+            if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+              echo 'The comparison base is unavailable.'
+            else
+              changed=$(git diff --name-only "$BASE_SHA" HEAD -- data/data_cache/ reports/metrics/ reports/figures/)
+              if [ -n "$changed" ]; then
+                echo 'Review changes to the shared data or result files below.'
+                while IFS= read -r path; do
+                  printf -- '- %s\n' "$path"
+                done <<< "$changed"
+              else
+                echo 'No tracked shared data or result files changed.'
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check script syntax
+        run: |
+          python -m compileall -q src scripts
+          bash -n scripts/run_group_b_baselines.sh
+
+      - name: Install CPU test dependencies
+        run: |
+          python -m pip install 'torch==2.8.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy scipy scikit-learn matplotlib
+
+      - name: Check fixed splits and the shared model loader
+        env:
+          PYTHONPATH: src
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          from astroconcepts.utils import load_data
+
+          cache = Path("data/data_cache")
+          expected_labels = json.loads((cache / "label_list.json").read_text())
+          assert expected_labels and expected_labels == sorted(set(expected_labels))
+          seen_bibcodes = set()
+          train_labels = set()
+          for split in ("train", "val", "test"):
+              rows = [json.loads(line) for line in (cache / f"{split}.jsonl").read_text().splitlines()]
+              ids = {row["bibcode"] for row in rows}
+              assert rows and "" not in ids and len(ids) == len(rows), f"Invalid {split} IDs"
+              assert seen_bibcodes.isdisjoint(ids), f"Overlapping IDs in {split}"
+              seen_bibcodes.update(ids)
+              assert all(row["text"].strip() and row["labels"] for row in rows), f"Empty {split} records"
+
+              labels_in_split = {label for row in rows for label in row["labels"]}
+              if split == "train":
+                  train_labels = labels_in_split
+                  assert expected_labels == sorted(train_labels), "Training label list has changed"
+              assert labels_in_split <= train_labels, f"Unknown labels in {split}"
+
+              texts, labels, binarizer = load_data(split, cache_dir=str(cache))
+              assert list(binarizer.classes_) == expected_labels, f"Label order mismatch in {split}"
+              assert len(texts) == len(rows)
+              assert labels.shape == (len(rows), len(expected_labels))
+              assert labels.sum(axis=1).tolist() == [len(set(row["labels"])) for row in rows]
+              print(f"{split}: {len(rows)} records, {len(expected_labels)} label columns")
+          PY
+
+      - name: Smoke-test training and checkpoint evaluation on CPU
+        run: |
+          smoke_dir=$(mktemp -d)
+          export ASTROCONCEPTS_CACHE="$smoke_dir/cache"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          cache = Path(os.environ["ASTROCONCEPTS_CACHE"])
+          cache.mkdir()
+          records = [
+              ("Galaxy spectra", ["galaxies"]),
+              ("Stellar spectra", ["stars"]),
+              ("Stars in galaxies", ["galaxies", "stars"]),
+          ]
+          for split in ("train", "val", "test"):
+              rows = [dict(text=text, labels=labels, bibcode=f"{split}-{i}")
+                      for i, (text, labels) in enumerate(records)]
+              (cache / f"{split}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+          (cache / "label_list.json").write_text(json.dumps(["galaxies", "stars"]))
+          PY
+
+          for model in lstm gru; do
+            python scripts/03_rnn_lstm_gru.py train --model "$model" --hidden-dim 8 \
+              --smoke-batches 1 --output-dir "$smoke_dir/$model"
+            python scripts/03_rnn_lstm_gru.py evaluate \
+              --checkpoint "$smoke_dir/$model/${model}_model.pt" --output-dir "$smoke_dir/$model-test"
+          done
+
+          python - "$smoke_dir" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          for model in ("lstm", "gru"):
+              train_dir = root / model
+              test_dir = root / f"{model}-test"
+              config = json.loads((train_dir / "run_config.json").read_text())
+              train = json.loads((train_dir / "rnn_metrics.json").read_text())["models"][model]
+              test = json.loads((test_dir / "test_metrics.json").read_text())
+              assert config["config"]["model"] == model
+              assert len(train["train_curve"]) == 1
+              assert test["test_records"] == 3 and test["threshold"] == train["threshold"]
+              assert 0 <= test["metrics"]["macro_f1"] <= 1
+              assert (test_dir / f"{model}_per_label_f1.npz").is_file()
+          PY
