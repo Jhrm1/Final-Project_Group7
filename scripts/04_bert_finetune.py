@@ -1,566 +1,360 @@
 """
 04_bert_finetune.py
-Owner: Group C
-Purpose: Fine-tune astroBERT / BERT for multi-label UAT concept classification.
-Run:
-    python 04_bert_finetune.py
+Owner: Group C (Hesham)
+
+Fine-tunes astroBERT to predict UAT concepts from astronomy abstracts.
+Each abstract can have several concepts, so this is multi-label
+classification: the model gives every label its own yes/no probability.
+
+What the script does:
+  1. Loads the group's train / val / test split through utils.load_data.
+  2. Trains astroBERT once for each learning rate in LRS (2e-5, 3e-5, 5e-5).
+     For each run we keep the epoch that scored best on validation.
+  3. Picks the learning rate with the best validation macro-F1, scores it on
+     the test set, and saves it to reports/models/best_astrobert/ so the
+     LIME/SHAP script (06) can load it.
+
+How to run it (from the repository root):
+    python scripts/04_bert_finetune.py
+
+If the run stops halfway (for example the VM disconnects), just run the same
+command again. Learning rates that already finished are skipped. To start
+over from scratch, delete reports/metrics/bert_sweep_progress.json first.
 """
-from __future__ import annotations
-
-import hashlib
 import json
-import math
-import os
-import random
-import subprocess
 import sys
-import time
 from pathlib import Path
-
-# MUST be set before transformers import
-os.environ.setdefault("WANDB_DISABLED", "true")
-os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
-os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import numpy as np
 import torch
-import torch.nn as nn
-
+from torch import nn
+from torch.utils.data import TensorDataset, DataLoader, RandomSampler, SequentialSampler
+from torch.optim import AdamW
+from transformers import AutoTokenizer, AutoModel, get_linear_schedule_with_warmup
+from sklearn.metrics import f1_score
 import matplotlib
-matplotlib.use("Agg")
+matplotlib.use("Agg")   # save plots to files without needing a screen (the GCP VM has none)
 import matplotlib.pyplot as plt
 
-from transformers import (
-    AutoTokenizer, AutoModel, AutoConfig,
-    DataCollatorWithPadding, TrainingArguments, Trainer,
-    EarlyStoppingCallback,
-)
-from sklearn.metrics import f1_score
-
+# The group's shared helpers live in src/astroconcepts/utils.py, so we add src/
+# to the import path. This way all models load the data and compute metrics
+# in exactly the same way.
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR / "src"))
 from astroconcepts.utils import (
-    LOCAL_CACHE_DIR,
-    load_data,
-    evaluate_model,
-    get_label_frequency_vector,
-    print_metrics,
+    load_data, evaluate_model, get_label_frequency_vector, print_metrics,
 )
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-REPORTS_DIR = PROJECT_DIR / "reports"
-FIG_DIR = REPORTS_DIR / "figures"
-METRICS_DIR = REPORTS_DIR / "metrics"
-MODELS_DIR = REPORTS_DIR / "models"
-CKPT_DIR = MODELS_DIR / "bert_checkpoints"
-BEST_DIR = MODELS_DIR / "best_astrobert"
 
-MODEL_NAME = "adsabs/astroBERT"
-FALLBACK_MODEL_NAME = "bert-base-uncased"
-
-MAX_LEN = 512
-BATCH_SIZE = 8                    # lowered from 1; T4 16GB fits 8 at seq_len 512
-GRAD_ACCUM_STEPS = 2              # effective batch = 16
-LR = 2e-5
-EPOCHS = 10                       # patience 3; warmup ~6%
-WARMUP_FRAC = 0.06
+# Settings. These are the knobs worth changing if something goes wrong.
+MODEL_NAME = "adsabs/astroBERT"   # BERT pretrained on astronomy papers by NASA ADS
+LRS = [2e-5, 3e-5, 5e-5]          # learning rates to try (from our proposal)
+EPOCHS = 8                        # maximum epochs per learning rate
+PATIENCE = 2                      # stop early after 2 epochs with no val improvement
+MAX_LEN = 512                     # BERT's limit; most abstracts fit in this
+BATCH_SIZE = 8                    # fits on a 16 GB T4; lower to 4 if CUDA runs out of memory
+WARMUP_FRAC = 0.1                 # first 10% of steps slowly ramp the learning rate up
+POS_WEIGHT_MAX = 100.0            # cap on the rare-label weight (same as 03_rnn_lstm_gru.py)
+THRESHOLDS = np.arange(0.05, 0.95, 0.05)   # thresholds we try on val (same grid as 02 and 03)
 SEED = 42
-PATIENCE = 3
-POS_WEIGHT_CLIP = (1.0, 100.0)    # same as 03_rnn_lstm_gru.py
-SELECTION_THRESHOLD = 0.5         # checkpoint selection threshold (threshold-free)
-THRESHOLD_GRID = np.arange(0.05, 0.95, 0.05)  # same grid as the other two scripts
 
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+# Where everything gets saved. These names are what the rest of the group expects.
+FIG_DIR = PROJECT_DIR / "reports" / "figures"
+METRICS_DIR = PROJECT_DIR / "reports" / "metrics"
+MODELS_DIR = PROJECT_DIR / "reports" / "models"
+BEST_DIR = MODELS_DIR / "best_astrobert"
+PROGRESS_FILE = METRICS_DIR / "bert_sweep_progress.json"   # remembers finished learning rates
+TEST_PRED_FILE = MODELS_DIR / "bert_predictions_test.npz"
 
-# ---------------------------------------------------------------------------
-# Determinism
-# ---------------------------------------------------------------------------
-def set_seed(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-    try:
-        torch.use_deterministic_algorithms(True, warn_only=True)
-    except Exception:
-        pass
+# Use the GPU if there is one. Mixed precision (fp16) only works on the GPU,
+# and it makes training about twice as fast.
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+use_fp16 = torch.cuda.is_available()
+print("Using device:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")
 
 
-# ---------------------------------------------------------------------------
-# Dataset
-# ---------------------------------------------------------------------------
-class AstroDataset(torch.utils.data.Dataset):
-    def __init__(self, texts, labels, tokenizer, max_len=MAX_LEN):
-        self.texts = texts
-        self.labels = np.asarray(labels, dtype=np.float32)
-        self.tokenizer = tokenizer
-        self.max_len = max_len
+class CustomClassifier(nn.Module):
+    """astroBERT plus one linear layer that outputs a score for every UAT label.
 
-    def __len__(self):
-        return len(self.texts)
-
-    def __getitem__(self, idx):
-        enc = self.tokenizer(
-            self.texts[idx],
-            truncation=True,
-            max_length=self.max_len,
-        )
-        item = {k: torch.tensor(v, dtype=torch.long) for k, v in enc.items()}
-        item["labels"] = torch.tensor(self.labels[idx], dtype=torch.float32)
-        return item
-
-
-# ---------------------------------------------------------------------------
-# WeightedBert: wrap AutoModel to apply BCEWithLogitsLoss(pos_weight)
-# ---------------------------------------------------------------------------
-class WeightedBert(nn.Module):
+    We use the [CLS] token's vector as a summary of the whole abstract and
+    map it to one logit per label. No sigmoid here, because BCEWithLogitsLoss
+    applies it internally (that is more numerically stable).
     """
-    Wraps an AutoModel encoder + classification head so that loss is computed
-    with class-weighted BCE. Passing this to Trainer replaces the default
-    unweighted BCEWithLogitsLoss that AutoModelForSequenceClassification would use.
-    """
-    def __init__(self, encoder: nn.Module, num_labels: int, pos_weight: np.ndarray):
+    def __init__(self, num_labels):
         super().__init__()
-        self.encoder = encoder
-        self.num_labels = num_labels
-        self.classifier = nn.Linear(encoder.config.hidden_size, num_labels)
-        self.dropout = nn.Dropout(encoder.config.hidden_dropout_prob
-                                   if hasattr(encoder.config, "hidden_dropout_prob")
-                                   else 0.1)
-        self.register_buffer(
-            "pos_weight",
-            torch.tensor(pos_weight, dtype=torch.float32),
-        )
+        self.bert = AutoModel.from_pretrained(MODEL_NAME)
+        self.dropout = nn.Dropout(0.1)
+        self.classifier = nn.Linear(self.bert.config.hidden_size, num_labels)
 
-    def forward(self, input_ids=None, attention_mask=None, labels=None, **kwargs):
-        outputs = self.encoder(
-            input_ids=input_ids, attention_mask=attention_mask, **kwargs
-        )
-        # Use [CLS] representation
-        pooled = outputs.last_hidden_state[:, 0, :]
-        logits = self.classifier(self.dropout(pooled))
-        if labels is not None:
-            loss_fct = nn.BCEWithLogitsLoss(pos_weight=self.pos_weight)
-            loss = loss_fct(logits, labels.float())
-            return {"loss": loss, "logits": logits}
-        return {"logits": logits}
-
-    def save_pretrained(self, path):
-        # Save the inner encoder using HF's save_pretrained, plus our head
-        Path(path).mkdir(parents=True, exist_ok=True)
-        self.encoder.save_pretrained(path)
-        torch.save(
-            {
-                "classifier_state_dict": self.classifier.state_dict(),
-                "classifier_in_features": self.classifier.in_features,
-                "classifier_out_features": self.classifier.out_features,
-                "pos_weight": self.pos_weight.detach().cpu(),
-            },
-            Path(path) / "classifier_head.pt",
-        )
+    def forward(self, input_ids, attention_mask=None):
+        outputs = self.bert(input_ids=input_ids, attention_mask=attention_mask)
+        cls_token_emb = outputs.last_hidden_state[:, 0, :]   # the [CLS] token is position 0
+        logits = self.classifier(self.dropout(cls_token_emb))
+        return logits
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-def compute_pos_weight(freq: np.ndarray, n_train: int) -> np.ndarray:
-    n_pos = np.maximum(freq.astype(np.float64), 1.0)
-    n_neg = np.maximum(n_train - n_pos, 1.0)
-    pw = n_neg / n_pos
-    lo, hi = POS_WEIGHT_CLIP
-    return np.clip(pw, lo, hi).astype(np.float32)
+def make_loader(tokenizer, texts, labels, train):
+    """Turn texts into token ids once, up front, and wrap them in a DataLoader.
+
+    Training data is shuffled every epoch. Val and test keep their original
+    order so the predictions line up with the true labels.
+    """
+    enc = tokenizer(texts, truncation=True, max_length=MAX_LEN,
+                    padding="max_length", return_tensors="pt")
+    data = TensorDataset(enc["input_ids"], enc["attention_mask"],
+                         torch.tensor(labels, dtype=torch.float32))
+    sampler = RandomSampler(data) if train else SequentialSampler(data)
+    return DataLoader(data, sampler=sampler, batch_size=BATCH_SIZE)
 
 
-def sigmoid(z):
-    return 1.0 / (1.0 + np.exp(-z))
+def predict(model, loader):
+    """Run the model without training and return probabilities (n_docs x n_labels)."""
+    model.eval()
+    probs = []
+    with torch.no_grad():
+        for input_ids, mask, _ in loader:
+            with torch.autocast(device_type=device.type, enabled=use_fp16):
+                logits = model(input_ids.to(device), attention_mask=mask.to(device))
+            # sigmoid turns each logit into an independent 0-1 probability
+            probs.append(torch.sigmoid(logits.float()).cpu().numpy())
+    return np.vstack(probs)
 
 
-def tune_threshold(y_true, y_score, grid=THRESHOLD_GRID):
-    best_t, best_f1 = float(grid[0]), -1.0
-    for t in grid:
-        f1 = f1_score(y_true, (y_score >= t).astype(int),
-                      average="macro", zero_division=0)
-        if f1 > best_f1:
-            best_t, best_f1 = float(t), float(f1)
-    return best_t, best_f1
+def tune_threshold(y_true, y_prob):
+    """Find the probability cut-off that gives the best macro-F1 on this data.
+
+    0.5 is usually far too strict for rare labels, so we try a range of
+    thresholds on the validation set and keep the best one.
+    """
+    scores = [f1_score(y_true, (y_prob >= t).astype(int), average="macro", zero_division=0)
+              for t in THRESHOLDS]
+    best = int(np.argmax(scores))
+    return float(THRESHOLDS[best]), float(scores[best])
 
 
-def top1_fallback(y_score, y_pred):
+def top1_fallback(y_prob, y_pred):
+    """If an abstract got no label at all, give it its single most likely label.
+
+    Every paper has at least one concept, and 02 and 03 do the same, so the
+    results stay comparable.
+    """
     y_pred = y_pred.copy()
     empty = y_pred.sum(axis=1) == 0
-    y_pred[empty, y_score[empty].argmax(axis=1)] = 1
+    y_pred[empty, y_prob[empty].argmax(axis=1)] = 1
     return y_pred
 
 
-# ---------------------------------------------------------------------------
-# Metrics
-# ---------------------------------------------------------------------------
-def make_compute_metrics():
-    """Threshold-free metrics used for checkpoint selection."""
-    def _metrics(eval_pred):
-        logits = eval_pred.predictions
-        labels = eval_pred.label_ids
-        probs = sigmoid(logits)
-        preds = (probs >= SELECTION_THRESHOLD).astype(int)
-        return {
-            "f1_macro": float(f1_score(labels, preds, average="macro", zero_division=0)),
-            "f1_micro": float(f1_score(labels, preds, average="micro", zero_division=0)),
-        }
-    return _metrics
+def train_one_lr(lr, train_loader, val_loader, val_labels, num_labels, pos_weight):
+    """Fine-tune a fresh astroBERT at one learning rate.
 
+    After every epoch we check macro-F1 on validation and remember the best
+    weights. The model returned at the end is that best epoch, not the last one.
+    """
+    print(f"\n===== Learning rate {lr:g} =====")
+    # Same seed for every learning rate, so the only thing that changes is the LR.
+    torch.manual_seed(SEED)
+    np.random.seed(SEED)
 
-# ---------------------------------------------------------------------------
-# Per-label F1 compression (mirrors 02_baseline_nb_lr.py / 03_rnn_lstm_gru.py)
-# ---------------------------------------------------------------------------
-def _histogram_10(arr):
-    counts, edges = np.histogram(arr, bins=10, range=(0.0, 1.0))
-    return {"bin_edges": [float(e) for e in edges],
-            "counts": [int(c) for c in counts]}
+    model = CustomClassifier(num_labels).to(device)
+    optimizer = AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    # The learning rate warms up for the first 10% of steps, then decreases linearly to 0.
+    total_steps = len(train_loader) * EPOCHS
+    scheduler = get_linear_schedule_with_warmup(optimizer,
+                                                num_warmup_steps=int(WARMUP_FRAC * total_steps),
+                                                num_training_steps=total_steps)
+    # pos_weight makes missing a rare label cost more, so the model doesn't
+    # just learn to say "no" to everything rare.
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(pos_weight, device=device))
+    # The GradScaler keeps very small fp16 gradients from rounding to zero.
+    scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
 
+    history = []
+    best = {"val_macro_f1": -1.0}
+    epochs_without_improvement = 0
 
-def compress_metrics(metrics, per_label_f1_npz):
-    out = {}
-    for k, v in metrics.items():
-        if isinstance(v, np.ndarray):
-            if k == "per_label_f1":
-                arr = np.asarray(v)
-                out["per_label_f1_summary"] = {
-                    "n_labels": int(arr.size),
-                    "n_zero_f1": int((arr == 0).sum()),
-                    "n_nonzero_f1": int((arr > 0).sum()),
-                    "mean": float(arr.mean()),
-                    "median": float(np.median(arr)),
-                    "p90": float(np.percentile(arr, 90)),
-                    "p99": float(np.percentile(arr, 99)),
-                    "histogram": _histogram_10(arr),
-                }
-                np.savez_compressed(per_label_f1_npz, per_label_f1=arr)
-                out["per_label_f1_npz"] = str(per_label_f1_npz)
-            else:
-                out[k] = v.tolist()
-        elif isinstance(v, (np.floating, np.integer)):
-            out[k] = float(v) if isinstance(v, np.floating) else int(v)
+    for epoch in range(1, EPOCHS + 1):
+        model.train()
+        total_loss = 0.0
+        for input_ids, mask, labels in train_loader:
+            optimizer.zero_grad()
+            with torch.autocast(device_type=device.type, enabled=use_fp16):
+                logits = model(input_ids.to(device), attention_mask=mask.to(device))
+            loss = loss_fn(logits.float(), labels.to(device))
+            scaler.scale(loss).backward()
+            # Clip large gradients so one bad batch can't blow up the training.
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            scheduler.step()
+            total_loss += loss.item()
+        train_loss = total_loss / len(train_loader)
+
+        # Check how we're doing on validation after each epoch.
+        val_prob = predict(model, val_loader)
+        thr, val_f1 = tune_threshold(val_labels, val_prob)
+        history.append({"epoch": epoch, "train_loss": train_loss,
+                        "val_macro_f1": val_f1, "val_threshold": thr})
+        print(f"Epoch {epoch} | train loss {train_loss:.4f} | val macro-F1 {val_f1:.4f} (thr {thr:.2f})")
+
+        if val_f1 > best["val_macro_f1"]:
+            # New best epoch: keep a copy of the weights in CPU memory.
+            best = {"val_macro_f1": val_f1, "threshold": thr, "epoch": epoch,
+                    "state": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}}
+            epochs_without_improvement = 0
         else:
-            out[k] = v
-    return out
+            # No improvement. After PATIENCE epochs like this we stop early.
+            epochs_without_improvement += 1
+            if epochs_without_improvement >= PATIENCE:
+                print(f"Early stopping at epoch {epoch}")
+                break
+
+    # Go back to the best epoch's weights before returning.
+    model.load_state_dict(best["state"])
+    del best["state"]
+    best.update({"learning_rate": lr, "history": history})
+    print(f"Best epoch for LR {lr:g}: {best['epoch']} (val macro-F1 {best['val_macro_f1']:.4f})")
+    return model, best
 
 
-# ---------------------------------------------------------------------------
-# Provenance
-# ---------------------------------------------------------------------------
-def _git_sha():
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=PROJECT_DIR, stderr=subprocess.DEVNULL,
-        ).decode().strip()
-    except Exception:
-        return None
-
-
-def _sha256_of_file(path):
-    p = Path(path)
-    if not p.exists():
-        return None
-    h = hashlib.sha256()
-    with open(p, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _transformers_version():
-    try:
-        import transformers
-        return transformers.__version__
-    except Exception:
-        return None
-
-
-def build_provenance(model_name, model_config, num_labels, pos_weight_np,
-                     mlb):
-    return {
-        "script": "04_bert_finetune.py",
-        "owner": "Group C",
-        "git_sha": _git_sha(),
-        "python": sys.version.split()[0],
-        "numpy": np.__version__,
-        "torch": torch.__version__,
-        "transformers": _transformers_version(),
-        "cuda_available": bool(torch.cuda.is_available()),
-        "device_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
-        "run_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "seed": SEED,
-        "model_name": model_name,
-        "hidden_size": int(model_config.hidden_size),
-        "num_labels_mlb": int(num_labels),
-        "max_len": MAX_LEN,
-        "batch_size": BATCH_SIZE,
-        "grad_accum_steps": GRAD_ACCUM_STEPS,
-        "effective_batch_size": BATCH_SIZE * GRAD_ACCUM_STEPS,
-        "learning_rate": LR,
-        "epochs": EPOCHS,
-        "warmup_frac": WARMUP_FRAC,
-        "early_stopping_patience": PATIENCE,
-        "selection_threshold": SELECTION_THRESHOLD,
-        "threshold_grid": THRESHOLD_GRID.tolist(),
-        "fp16": bool(torch.cuda.is_available()),
-        "pos_weight_clip": list(POS_WEIGHT_CLIP),
-        "pos_weight_summary": {
-            "min": float(pos_weight_np.min()),
-            "median": float(np.median(pos_weight_np)),
-            "max": float(pos_weight_np.max()),
-        },
-        "label_list_sha256": _sha256_of_file(
-            Path(LOCAL_CACHE_DIR) / "label_list.json"
-        ),
-    }
-
-
-# ---------------------------------------------------------------------------
-# Load model with astroBERT -> bert-base fallback
-# ---------------------------------------------------------------------------
-def load_encoder(model_name):
-    try:
-        print(f"Loading encoder {model_name} ...")
-        config = AutoConfig.from_pretrained(model_name)
-        encoder = AutoModel.from_pretrained(model_name, config=config)
-        tokenizer = AutoTokenizer.from_pretrained(model_name)
-        return model_name, config, encoder, tokenizer
-    except Exception as e:
-        print(f"[WARN] Failed to load {model_name}: {e}")
-        print(f"[WARN] Falling back to {FALLBACK_MODEL_NAME}.")
-        config = AutoConfig.from_pretrained(FALLBACK_MODEL_NAME)
-        encoder = AutoModel.from_pretrained(FALLBACK_MODEL_NAME, config=config)
-        tokenizer = AutoTokenizer.from_pretrained(FALLBACK_MODEL_NAME)
-        return FALLBACK_MODEL_NAME, config, encoder, tokenizer
-
-
-# ---------------------------------------------------------------------------
-# Train-curve figure
-# ---------------------------------------------------------------------------
-def plot_train_curve(log_history, out_path):
-    train_loss, val_epoch, val_macro, val_micro = [], [], [], []
-    for rec in log_history:
-        if "loss" in rec and "epoch" in rec and "eval_f1_macro" not in rec:
-            train_loss.append((rec["epoch"], rec["loss"]))
-        if "eval_f1_macro" in rec:
-            val_epoch.append(rec["epoch"])
-            val_macro.append(rec["eval_f1_macro"])
-            val_micro.append(rec["eval_f1_micro"])
-
+def plot_train_curve(history, lr, out_path):
+    """Plot training loss and val macro-F1 per epoch on the same chart (two y-axes)."""
+    epochs = [h["epoch"] for h in history]
     fig, ax1 = plt.subplots(figsize=(7.5, 4.5))
+    ax1.plot(epochs, [h["train_loss"] for h in history], "-o", color="#2C3E50", label="train loss")
     ax1.set_xlabel("Epoch")
-    ax1.set_ylabel("Train loss", color="#2C3E50")
-    if train_loss:
-        xs, ys = zip(*train_loss)
-        ax1.plot(xs, ys, "-", color="#2C3E50", label="train loss")
-    ax1.tick_params(axis="y", labelcolor="#2C3E50")
-
+    ax1.set_ylabel("Train loss")
     ax2 = ax1.twinx()
-    ax2.set_ylabel("F1 on val", color="#C0392B")
-    if val_epoch:
-        ax2.plot(val_epoch, val_macro, "-s", color="#C0392B",
-                 label="val macro-F1")
-        ax2.plot(val_epoch, val_micro, "--s", color="#C0392B",
-                 alpha=0.6, label="val micro-F1")
-    ax2.tick_params(axis="y", labelcolor="#C0392B")
-
-    ax1.set_title("astroBERT train curve (selection threshold "
-                  f"{SELECTION_THRESHOLD})")
-    lines1, labels1 = ax1.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-    ax1.legend(lines1 + lines2, labels1 + labels2,
-               loc="center right", frameon=False)
+    ax2.plot(epochs, [h["val_macro_f1"] for h in history], "-s", color="#C0392B", label="val macro-F1")
+    ax2.set_ylabel("Val macro-F1")
+    ax1.set_title(f"astroBERT train curve (LR {lr:g})")
+    fig.legend(loc="center right", frameon=False)
     fig.tight_layout()
     fig.savefig(out_path, dpi=200)
     plt.close(fig)
-    print(f"  saved {out_path}")
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
-def main():
-    FIG_DIR.mkdir(parents=True, exist_ok=True)
-    METRICS_DIR.mkdir(parents=True, exist_ok=True)
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    CKPT_DIR.mkdir(parents=True, exist_ok=True)
+def save_best_model(model, tokenizer, label_list):
+    """Save everything 06_lime_shap.py needs to rebuild the model.
+
+    The astroBERT part and the tokenizer are saved the usual Hugging Face way.
+    Our own linear layer goes in classifier_head.pt, and label_list.json tells
+    which output column is which UAT concept.
+    """
     BEST_DIR.mkdir(parents=True, exist_ok=True)
+    model.bert.save_pretrained(BEST_DIR)
+    tokenizer.save_pretrained(BEST_DIR)
+    torch.save({"classifier_state_dict": model.classifier.state_dict(),
+                "classifier_in_features": model.classifier.in_features,
+                "classifier_out_features": model.classifier.out_features},
+               BEST_DIR / "classifier_head.pt")
+    with open(BEST_DIR / "label_list.json", "w") as f:
+        json.dump(label_list, f, indent=2)
 
-    if not torch.cuda.is_available():
-        print("WARNING: CUDA not available. astroBERT fine-tuning on CPU is "
-              "not practical; Group C should use the GCP T4 VM.")
 
-    set_seed(SEED)
+def to_json(metrics):
+    """Make the metrics dict saveable as JSON.
 
-    print("Loading data ...")
-    train_texts, train_labels, mlb = load_data(
-        "train", cache_dir=LOCAL_CACHE_DIR
-    )
-    val_texts, val_labels, _ = load_data("val", cache_dir=LOCAL_CACHE_DIR)
-    test_texts, test_labels, _ = load_data("test", cache_dir=LOCAL_CACHE_DIR)
-    print(f"Train: {len(train_texts)}, Val: {len(val_texts)}, "
-          f"Test: {len(test_texts)}, Labels: {len(mlb.classes_)}")
+    The per-label F1 array (one number per label) is large, so it goes into
+    its own .npz file and the JSON just points to it.
+    """
+    out = {}
+    for k, v in metrics.items():
+        if k == "per_label_f1":
+            np.savez_compressed(MODELS_DIR / "bert_per_label_f1.npz", per_label_f1=v)
+            out["per_label_f1_npz"] = str(MODELS_DIR / "bert_per_label_f1.npz")
+        else:
+            out[k] = v.tolist() if isinstance(v, np.ndarray) else v
+    return out
 
-    if not (train_texts and val_texts and test_texts):
-        raise ValueError("Empty split(s) — run 01_split_data.py first.")
 
-    freq = get_label_frequency_vector(train_labels)
-    n_train = len(train_texts)
+def main():
+    for d in (FIG_DIR, METRICS_DIR, MODELS_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Load the group's fixed split. Labels come back as a 0/1 matrix (docs x labels).
+    train_texts, train_labels, mlb = load_data("train")
+    val_texts, val_labels, _ = load_data("val")
+    test_texts, test_labels, _ = load_data("test")
     num_labels = len(mlb.classes_)
+    print(f"Train: {len(train_texts)}, Val: {len(val_texts)}, Test: {len(test_texts)}, Labels: {num_labels}")
 
-    pos_weight_np = compute_pos_weight(freq, n_train)
-    print(f"pos_weight: min={pos_weight_np.min():.3f} "
-          f"median={np.median(pos_weight_np):.3f} "
-          f"max={pos_weight_np.max():.3f} (clip {POS_WEIGHT_CLIP})")
+    # Class weights: how many negatives per positive each label has, capped at 100.
+    # Rare labels get a big weight, common ones a small one.
+    freq = get_label_frequency_vector(train_labels)
+    n_pos = np.maximum(freq, 1)
+    pos_weight = np.clip((len(train_texts) - n_pos) / n_pos, 1.0, POS_WEIGHT_MAX).astype(np.float32)
 
-    # ---- Load model ----
-    model_name, config, encoder, tokenizer = load_encoder(MODEL_NAME)
-    model = WeightedBert(encoder, num_labels, pos_weight_np).to(DEVICE)
+    # Tokenize all three splits once with astroBERT's own tokenizer.
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    train_loader = make_loader(tokenizer, train_texts, train_labels, train=True)
+    val_loader = make_loader(tokenizer, val_texts, val_labels, train=False)
+    test_loader = make_loader(tokenizer, test_texts, test_labels, train=False)
 
-    n_params = sum(p.numel() for p in model.parameters())
-    print(f"Model: {model_name}  hidden_size={config.hidden_size}  "
-          f"params={n_params:,}")
+    # Learning-rate sweep. Each finished LR is written to PROGRESS_FILE, so if
+    # the VM stops we can rerun the script and it picks up where it left off.
+    sweep = []
+    if PROGRESS_FILE.exists():
+        sweep = json.load(open(PROGRESS_FILE))
+        print(f"Resuming: already finished learning rates {[r['learning_rate'] for r in sweep]}")
+    for lr in LRS:
+        if any(r["learning_rate"] == lr for r in sweep):
+            continue   # this LR already finished in an earlier run
+        model, run = train_one_lr(lr, train_loader, val_loader, val_labels, num_labels, pos_weight)
+        plot_train_curve(run["history"], lr, FIG_DIR / f"13_astrobert_train_curve_lr{lr:g}.png")
 
-    train_ds = AstroDataset(train_texts, train_labels, tokenizer)
-    val_ds = AstroDataset(val_texts, val_labels, tokenizer)
-    test_ds = AstroDataset(test_texts, test_labels, tokenizer)
+        # If this LR beats every earlier one on validation, save it as the best
+        # model and score it on test right away. We choose only by validation;
+        # test is never used to pick anything.
+        if all(run["val_macro_f1"] > r["val_macro_f1"] for r in sweep):
+            save_best_model(model, tokenizer, list(mlb.classes_))
+            test_prob = predict(model, test_loader)
+            np.savez_compressed(TEST_PRED_FILE, test_probs=test_prob.astype(np.float32),
+                                test_labels=test_labels.astype(np.int8),
+                                threshold=np.float32(run["threshold"]))
+        sweep.append(run)
+        with open(PROGRESS_FILE, "w") as f:
+            json.dump(sweep, f, indent=2)
+        # Free GPU memory before training the next learning rate.
+        del model
+        torch.cuda.empty_cache()
 
-    # ---- Training arguments ----
-    steps_per_epoch = math.ceil(len(train_ds) / (BATCH_SIZE * GRAD_ACCUM_STEPS))
-    total_steps = steps_per_epoch * EPOCHS
-    warmup_steps = max(1, int(round(total_steps * WARMUP_FRAC)))
-    print(f"steps/epoch={steps_per_epoch}  total_steps={total_steps}  "
-          f"warmup_steps={warmup_steps}")
+    best_run = max(sweep, key=lambda r: r["val_macro_f1"])
+    test_prob = np.load(TEST_PRED_FILE)["test_probs"]
 
-    args = TrainingArguments(
-        output_dir=str(CKPT_DIR),
-        eval_strategy="epoch",
-        save_strategy="epoch",
-        load_best_model_at_end=True,
-        metric_for_best_model="f1_macro",
-        greater_is_better=True,
-        per_device_train_batch_size=BATCH_SIZE,
-        per_device_eval_batch_size=BATCH_SIZE * 2,
-        gradient_accumulation_steps=GRAD_ACCUM_STEPS,
-        num_train_epochs=EPOCHS,
-        learning_rate=LR,
-        warmup_steps=warmup_steps,
-        logging_steps=50,
-        save_total_limit=2,
-        seed=SEED,
-        data_seed=SEED,
-        fp16=torch.cuda.is_available(),
-        report_to="none",
-        remove_unused_columns=False,
-    )
+    lr, thr = best_run["learning_rate"], best_run["threshold"]
+    print(f"\nBest learning rate: {lr:g} (val macro-F1 {best_run['val_macro_f1']:.4f}, threshold {thr:.2f})")
+    plot_train_curve(best_run["history"], lr, FIG_DIR / "13_astrobert_train_curve.png")
 
-    trainer = Trainer(
-        model=model,
-        args=args,
-        train_dataset=train_ds,
-        eval_dataset=val_ds,
-        data_collator=DataCollatorWithPadding(tokenizer=tokenizer),
-        compute_metrics=make_compute_metrics(),
-        callbacks=[EarlyStoppingCallback(early_stopping_patience=PATIENCE)],
-    )
-
-    print("Fine-tuning ...")
-    trainer.train()
-
-    # ---- Best checkpoint info ----
-    log_history = trainer.state.log_history
-    best_epoch = None
-    for rec in log_history:
-        if "eval_f1_macro" in rec and rec["eval_f1_macro"] is not None:
-            if best_epoch is None or rec["eval_f1_macro"] > best_epoch["f1"]:
-                best_epoch = {"epoch": rec.get("epoch"), "f1": rec["eval_f1_macro"]}
-    print(f"Best epoch by val macro-F1 (thr={SELECTION_THRESHOLD}): {best_epoch}")
-
-    # ---- Tune final threshold on val ----
-    print("\nTuning final threshold on val ...")
-    val_pred = trainer.predict(val_ds)
-    val_probs = sigmoid(val_pred.predictions)
-    thr_best, val_macro_f1 = tune_threshold(val_labels, val_probs)
-    print(f"Tuned threshold: {thr_best:.2f}  val macro-F1: {val_macro_f1:.4f}")
-
-    # ---- Evaluate on test ----
-    print("\n=== Test Set Evaluation ===")
-    test_pred = trainer.predict(test_ds)
-    test_probs = sigmoid(test_pred.predictions)
-    assert len(test_probs) == len(test_labels), "row mismatch test/test_labels"
-
-    y_pred = (test_probs >= thr_best).astype(int)
-    y_pred = top1_fallback(test_probs, y_pred)
-    metrics = evaluate_model(
-        test_labels, test_probs, y_pred=y_pred,
-        threshold=thr_best, label_freq=freq,
-    )
+    # Final test results for the best LR, using the threshold tuned on validation.
+    y_pred = top1_fallback(test_prob, (test_prob >= thr).astype(int))
+    metrics = evaluate_model(test_labels, test_prob, y_pred=y_pred, threshold=thr, label_freq=freq)
+    # Macro-F1 over only the labels that actually appear in test. Labels with no
+    # test examples can only ever score 0, so the regular macro-F1 understates the
+    # model. 02 reports this number too.
+    present = test_labels.sum(axis=0) > 0
+    metrics["macro_f1_present_labels"] = float(
+        f1_score(test_labels[:, present], y_pred[:, present], average="macro", zero_division=0))
     print_metrics({k: v for k, v in metrics.items() if k != "per_label_f1"})
 
-    # ---- Save model + tokenizer + label_list ----
-    model.save_pretrained(str(BEST_DIR))
-    tokenizer.save_pretrained(str(BEST_DIR))
-    with open(BEST_DIR / "label_list.json", "w") as f:
-        json.dump(list(mlb.classes_), f, indent=2)
-    print(f"Model + tokenizer + label_list saved to {BEST_DIR}")
-
-    # ---- Save predictions for LIME/SHAP ----
-    np.savez_compressed(
-        MODELS_DIR / "bert_predictions_test.npz",
-        test_probs=test_probs.astype(np.float32),
-        test_labels=np.asarray(test_labels, dtype=np.int8),
-        threshold=np.float32(thr_best),
-    )
-    print(f"Saved {MODELS_DIR / 'bert_predictions_test.npz'}")
-
-    # ---- Save metrics ----
-    npz_path = MODELS_DIR / "bert_per_label_f1.npz"
-    plot_train_curve(log_history, FIG_DIR / "13_astrobert_train_curve.png")
-
-    # Strip the bulky log_history from the JSON but keep a compact train_curve
-    compact_curve = []
-    for rec in log_history:
-        if "eval_f1_macro" in rec:
-            compact_curve.append({
-                "epoch": float(rec.get("epoch", 0)),
-                "val_f1_macro": float(rec["eval_f1_macro"]),
-                "val_f1_micro": float(rec["eval_f1_micro"]),
-            })
-        elif "loss" in rec and "epoch" in rec:
-            compact_curve.append({
-                "epoch": float(rec["epoch"]),
-                "train_loss": float(rec["loss"]),
-            })
-
+    # Write one JSON with the settings, the LR sweep and the test metrics, for the report.
     report = {
-        "provenance": build_provenance(
-            model_name, config, num_labels, pos_weight_np, mlb,
-        ),
-        "data": {
-            "train_records": len(train_texts),
-            "val_records": len(val_texts),
-            "test_records": len(test_texts),
-            "num_labels": num_labels,
-        },
-        "model": {
-            "threshold": float(thr_best),
-            "val_macro_f1_at_best_threshold": float(val_macro_f1),
-            "best_checkpoint": best_epoch,
-            "train_curve": compact_curve,
-            "metrics": compress_metrics(metrics, npz_path),
-        },
+        "model_name": MODEL_NAME,
+        "settings": {"learning_rates": LRS, "max_epochs": EPOCHS, "patience": PATIENCE,
+                     "max_len": MAX_LEN, "batch_size": BATCH_SIZE, "fp16": use_fp16,
+                     "pos_weight_max": POS_WEIGHT_MAX, "seed": SEED},
+        "data": {"train_records": len(train_texts), "val_records": len(val_texts),
+                 "test_records": len(test_texts), "num_labels": num_labels},
+        "lr_sweep": [{k: r[k] for k in ("learning_rate", "epoch", "threshold", "val_macro_f1")}
+                     for r in sweep],
+        "model": {"learning_rate": lr, "threshold": thr, "best_epoch": best_run["epoch"],
+                  "val_macro_f1_at_best_threshold": best_run["val_macro_f1"],
+                  "train_curve": best_run["history"], "metrics": to_json(metrics)},
     }
-    out_path = METRICS_DIR / "bert_metrics.json"
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, allow_nan=False)
-        f.write("\n")
-    print(f"\nMetrics saved to {out_path}")
+    with open(METRICS_DIR / "bert_metrics.json", "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    print(f"Metrics saved to {METRICS_DIR / 'bert_metrics.json'}")
+    print(f"Best model saved to {BEST_DIR}")
 
 
 if __name__ == "__main__":
