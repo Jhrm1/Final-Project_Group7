@@ -1,0 +1,583 @@
+{
+  "provenance": {
+    "script": "03_rnn_lstm_gru.py",
+    "owner": "Group B",
+    "git_sha": null,
+    "python": "3.11.15",
+    "numpy": "2.4.6",
+    "torch": "2.15.0+cpu",
+    "cuda_available": false,
+    "device_name": "cpu",
+    "run_at_utc": "2026-12-03T02:18:29Z",
+    "seed": 42,
+    "max_len": 256,
+    "embed_dim": 200,
+    "hidden_dim": 128,
+    "batch_size": 32,
+    "grad_accum_steps": 1,
+    "effective_batch_size": 32,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0,
+    "epochs_max": 25,
+    "early_stopping_patience": 3,
+    "pos_weight_clip": [
+      1.0,
+      100.0
+    ],
+    "threshold_grid": [
+      0.05,
+      0.1,
+      0.15000000000000002,
+      0.2,
+      0.25,
+      0.3,
+      0.35000000000000003,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6000000000000001,
+      0.6500000000000001,
+      0.7000000000000001,
+      0.7500000000000001,
+      0.8,
+      0.8500000000000001,
+      0.9000000000000001
+    ],
+    "num_labels_mlb": 1864,
+    "label_list_sha256": "cebce5b628331a066dba82114576af8a31e090563fb9a11739d4646b59da5548"
+  },
+  "data": {
+    "train_records": 16475,
+    "val_records": 1899,
+    "test_records": 3328,
+    "num_labels": 1864,
+    "train_word_count_p95": 288
+  },
+  "models": {
+    "lstm": {
+      "threshold": 0.8,
+      "val_macro_f1_at_best_threshold": 0.11244428411413389,
+      "best_epoch": 23,
+      "train_curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.4206130586781548,
+          "val_threshold": 0.25,
+          "val_macro_f1": 0.006098979002396357,
+          "val_micro_f1": 0.018991962734118555
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.3414696990575605,
+          "val_threshold": 0.6000000000000001,
+          "val_macro_f1": 0.01603419750222324,
+          "val_micro_f1": 0.08509406657018813
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.27162692318263565,
+          "val_threshold": 0.7000000000000001,
+          "val_macro_f1": 0.029351400860342762,
+          "val_micro_f1": 0.12795678897373813
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.22339633943386447,
+          "val_threshold": 0.7000000000000001,
+          "val_macro_f1": 0.04181684952630305,
+          "val_micro_f1": 0.14622344480164384
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.18988428214221326,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.05503985971920389,
+          "val_micro_f1": 0.19453164556962024
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.16411245883379166,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.06398460505637418,
+          "val_micro_f1": 0.19118183965809762
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.14435904465832758,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.07328327425992932,
+          "val_micro_f1": 0.2097735399284863
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.12749198494316305,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.07996355512240841,
+          "val_micro_f1": 0.2414179941664797
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.11409359558404071,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.08506298989903788,
+          "val_micro_f1": 0.24941424941424942
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.10323727734169914,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.08536329949341888,
+          "val_micro_f1": 0.25086064006120107
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.09410510952900915,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.08906726042301119,
+          "val_micro_f1": 0.25928516704973187
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.08607559858016597,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.0945426016863034,
+          "val_micro_f1": 0.2717241865547996
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.07941730724810396,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.0941562648460991,
+          "val_micro_f1": 0.27100289695130364
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.07407113517661697,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.09772624756428158,
+          "val_micro_f1": 0.2587751149842653
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.06923311004794917,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.10259403726617432,
+          "val_micro_f1": 0.27856404406260027
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.06486286824044672,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.10224124848699542,
+          "val_micro_f1": 0.27225627306897837
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.061138649255905335,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.10475662758701791,
+          "val_micro_f1": 0.27772061995951014
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.0579007057599651,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.10396908858196646,
+          "val_micro_f1": 0.2645235780262518
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.0550939517113769,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.10703793220640254,
+          "val_micro_f1": 0.27317817626859975
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.05238547515377258,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.10940577718911353,
+          "val_micro_f1": 0.2832865119827975
+        },
+        {
+          "epoch": 21,
+          "train_loss": 0.04995418460045046,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.10772206490785839,
+          "val_micro_f1": 0.2855771867288182
+        },
+        {
+          "epoch": 22,
+          "train_loss": 0.04805882246170229,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.1085258100262963,
+          "val_micro_f1": 0.27373698908352373
+        },
+        {
+          "epoch": 23,
+          "train_loss": 0.04608343637467009,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.11244428411413389,
+          "val_micro_f1": 0.2906093189964158
+        },
+        {
+          "epoch": 24,
+          "train_loss": 0.04427682767866306,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.1104008935592814,
+          "val_micro_f1": 0.29695966285370257
+        },
+        {
+          "epoch": 25,
+          "train_loss": 0.04237265837496346,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.111991571851822,
+          "val_micro_f1": 0.29874285714285714
+        }
+      ],
+      "pos_weight_summary": {
+        "min": 18.825511932373047,
+        "median": 100.0,
+        "max": 100.0,
+        "clip": [
+          1.0,
+          100.0
+        ]
+      },
+      "checkpoint_path": "C:\\Users\\Jael Rojas\\Documents\\MS_DataScience\\DS_III semester\\NLP\\Project\\Final_Group_Proposal\\4t_ver\\reports\\models\\lstm_model.pt",
+      "metrics": {
+        "accuracy": 0.0030048076923076925,
+        "micro_precision": 0.20426552763231035,
+        "micro_recall": 0.49082601054481545,
+        "micro_f1": 0.2884766351278767,
+        "macro_precision": 0.09079831491617027,
+        "macro_recall": 0.1788787256140748,
+        "macro_f1": 0.11211975149077245,
+        "weighted_f1": 0.2928169806130968,
+        "per_label_f1_summary": {
+          "n_labels": 1864,
+          "n_zero_f1": 1150,
+          "n_nonzero_f1": 714,
+          "mean": 0.11211975149077245,
+          "median": 0.0,
+          "p90": 0.3743644067796611,
+          "p99": 0.6666666666666666,
+          "histogram": {
+            "bin_edges": [
+              0.0,
+              0.1,
+              0.2,
+              0.30000000000000004,
+              0.4,
+              0.5,
+              0.6000000000000001,
+              0.7000000000000001,
+              0.8,
+              0.9,
+              1.0
+            ],
+            "counts": [
+              1196,
+              172,
+              202,
+              127,
+              89,
+              50,
+              17,
+              3,
+              2,
+              6
+            ]
+          }
+        },
+        "per_label_f1_npz": "C:\\Users\\Jael Rojas\\Documents\\MS_DataScience\\DS_III semester\\NLP\\Project\\Final_Group_Proposal\\4t_ver\\reports\\models\\lstm_per_label_f1.npz",
+        "precision@1": 0.4918870192307692,
+        "recall@1": 0.1389099940857753,
+        "precision@3": 0.3595753205128205,
+        "recall@3": 0.28976676535270285,
+        "precision@5": 0.2967548076923077,
+        "recall@5": 0.38579745991855374,
+        "frequency_bins": {
+          "Head (>500)": {
+            "n_labels": 7,
+            "mean_label_f1": 0.52119525899119,
+            "micro_f1": 0.517664023071377
+          },
+          "Torso (50\u2013500)": {
+            "n_labels": 351,
+            "mean_label_f1": 0.285460191061417,
+            "micro_f1": 0.3008469915300847
+          },
+          "Tail (<50)": {
+            "n_labels": 1506,
+            "mean_label_f1": 0.06981827550020196,
+            "micro_f1": 0.1713422529132499
+          }
+        }
+      }
+    },
+    "gru": {
+      "threshold": 0.7000000000000001,
+      "val_macro_f1_at_best_threshold": 0.12534365539245465,
+      "best_epoch": 23,
+      "train_curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.41268811972395886,
+          "val_threshold": 0.55,
+          "val_macro_f1": 0.009901943555165741,
+          "val_micro_f1": 0.06240605628394317
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.3014613110752939,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.029692548181453223,
+          "val_micro_f1": 0.1527117238972032
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.22711433742231535,
+          "val_threshold": 0.7000000000000001,
+          "val_macro_f1": 0.048958728138488075,
+          "val_micro_f1": 0.1545469387755102
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.1853568060594855,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.06344446183636453,
+          "val_micro_f1": 0.19765373443516246
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.1574322793234899,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.07729656611581984,
+          "val_micro_f1": 0.2606628344333262
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.13602465715223147,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.08357344115098708,
+          "val_micro_f1": 0.23867011854476086
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.119311189723825,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.08956043264020289,
+          "val_micro_f1": 0.21495871154136392
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.10570936514046586,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.0956242186774394,
+          "val_micro_f1": 0.2504448021689401
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.09492154040382904,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.10244158450031324,
+          "val_micro_f1": 0.255399275341645
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.08607464740143239,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.09950404289394649,
+          "val_micro_f1": 0.2599414599532862
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.07908767245492888,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.10497814234841454,
+          "val_micro_f1": 0.24464321811198705
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.07278203233642486,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.11059171345112616,
+          "val_micro_f1": 0.25649403692207157
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.06762123603409934,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.11010774757736036,
+          "val_micro_f1": 0.2706107431935246
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.06329510920111416,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.11205686769814648,
+          "val_micro_f1": 0.2822617718526302
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.059053627922407634,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.11478090338616995,
+          "val_micro_f1": 0.2891290791935149
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.055674823373556136,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.11730050650519772,
+          "val_micro_f1": 0.2776833414278776
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.05261781000830595,
+          "val_threshold": 0.8500000000000001,
+          "val_macro_f1": 0.11718981545865405,
+          "val_micro_f1": 0.31326294952161005
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.050033416244590165,
+          "val_threshold": 0.7000000000000001,
+          "val_macro_f1": 0.11683221785566074,
+          "val_micro_f1": 0.28028662905930785
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.04750299286278128,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.11926177391556417,
+          "val_micro_f1": 0.2875353176949865
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.045342699503435675,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.12487651557846023,
+          "val_micro_f1": 0.2938008096082433
+        },
+        {
+          "epoch": 21,
+          "train_loss": 0.04327224950550251,
+          "val_threshold": 0.8,
+          "val_macro_f1": 0.12445848001875413,
+          "val_micro_f1": 0.31508096765253196
+        },
+        {
+          "epoch": 22,
+          "train_loss": 0.041511202813352195,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.12314111480599214,
+          "val_micro_f1": 0.29688665807501863
+        },
+        {
+          "epoch": 23,
+          "train_loss": 0.03972656710199939,
+          "val_threshold": 0.7000000000000001,
+          "val_macro_f1": 0.12534365539245465,
+          "val_micro_f1": 0.2928598946962887
+        },
+        {
+          "epoch": 24,
+          "train_loss": 0.03853847678859257,
+          "val_threshold": 0.7500000000000001,
+          "val_macro_f1": 0.12510824023587047,
+          "val_micro_f1": 0.3082870950420619
+        },
+        {
+          "epoch": 25,
+          "train_loss": 0.037049043240043725,
+          "val_threshold": 0.7000000000000001,
+          "val_macro_f1": 0.1238263966590096,
+          "val_micro_f1": 0.2979009235936188
+        }
+      ],
+      "pos_weight_summary": {
+        "min": 18.825511932373047,
+        "median": 100.0,
+        "max": 100.0,
+        "clip": [
+          1.0,
+          100.0
+        ]
+      },
+      "checkpoint_path": "C:\\Users\\Jael Rojas\\Documents\\MS_DataScience\\DS_III semester\\NLP\\Project\\Final_Group_Proposal\\4t_ver\\reports\\models\\gru_model.pt",
+      "metrics": {
+        "accuracy": 0.00390625,
+        "micro_precision": 0.19480650702233,
+        "micro_recall": 0.5421441124780316,
+        "micro_f1": 0.2866221916637244,
+        "macro_precision": 0.09283326807903917,
+        "macro_recall": 0.2103449557196571,
+        "macro_f1": 0.12142463667999155,
+        "weighted_f1": 0.29772417066543316,
+        "per_label_f1_summary": {
+          "n_labels": 1864,
+          "n_zero_f1": 1102,
+          "n_nonzero_f1": 762,
+          "mean": 0.12142463667999155,
+          "median": 0.0,
+          "p90": 0.3996374622356496,
+          "p99": 0.6666666666666666,
+          "histogram": {
+            "bin_edges": [
+              0.0,
+              0.1,
+              0.2,
+              0.30000000000000004,
+              0.4,
+              0.5,
+              0.6000000000000001,
+              0.7000000000000001,
+              0.8,
+              0.9,
+              1.0
+            ],
+            "counts": [
+              1157,
+              176,
+              207,
+              137,
+              90,
+              57,
+              29,
+              3,
+              2,
+              6
+            ]
+          }
+        },
+        "per_label_f1_npz": "C:\\Users\\Jael Rojas\\Documents\\MS_DataScience\\DS_III semester\\NLP\\Project\\Final_Group_Proposal\\4t_ver\\reports\\models\\gru_per_label_f1.npz",
+        "precision@1": 0.5426682692307693,
+        "recall@1": 0.15814687699453328,
+        "precision@3": 0.387520032051282,
+        "recall@3": 0.31495303741397496,
+        "precision@5": 0.31646634615384617,
+        "recall@5": 0.41614782786657784,
+        "frequency_bins": {
+          "Head (>500)": {
+            "n_labels": 7,
+            "mean_label_f1": 0.5253946636263592,
+            "micro_f1": 0.5148640101201771
+          },
+          "Torso (50\u2013500)": {
+            "n_labels": 351,
+            "mean_label_f1": 0.2862761670955261,
+            "micro_f1": 0.2970970970970971
+          },
+          "Tail (<50)": {
+            "n_labels": 1506,
+            "mean_label_f1": 0.08112538212190575,
+            "micro_f1": 0.1799644560845571
+          }
+        }
+      }
+    }
+  }
+}

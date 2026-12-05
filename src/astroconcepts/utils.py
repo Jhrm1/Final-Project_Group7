@@ -39,7 +39,12 @@ from sklearn.preprocessing import MultiLabelBinarizer
 HF_DATASET_NAME = "adsabs/SciX_UAT_keywords"
 LOCAL_CACHE_DIR = os.environ.get(
     "ASTROCONCEPTS_CACHE",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_cache"),
+    os.path.abspath(
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "..", "data", "data_cache",
+        )
+    ),
 )
 SPLIT_FILES = {
     "train": "train.jsonl",
