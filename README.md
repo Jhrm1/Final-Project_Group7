@@ -68,6 +68,15 @@ architecture and seed. Each run directory includes its configuration and
 fingerprints, validation metrics, learning curve, and checkpoint with vocabulary
 and label order.
 
+For the two matched Issue #7 baselines, use the launcher to run BiLSTM followed by
+BiGRU with hidden size 128, one recurrent layer, post-pooling dropout 0.3, seed
+42, and up to 25 epochs with early stopping. It requires CUDA and writes one log
+per model. Set `GROUP_B_PYTHON` to select the Python executable if needed.
+
+```bash
+bash scripts/run_group_b_baselines.sh outputs/group-b/issue-7-baselines
+```
+
 After selecting the final runs on validation Macro-F1, evaluate a frozen
 checkpoint using a fresh output directory:
 
