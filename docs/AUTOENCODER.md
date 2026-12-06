@@ -4,7 +4,7 @@
 
 The autoencoder asks how well a compressed representation reconstructs a
 paper's numerical text representation. The input is TF-IDF, reduced using
-TruncatedSVD and normalized to unit L2 length per document. A neural encoder
+Truncated SVD and normalized to unit L2 length per document. A neural encoder
 compresses that vector, and a decoder reconstructs it. The loss is mean squared
 error (MSE) over the normalized SVD components.
 
