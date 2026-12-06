@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "case_count": 8,
+  "case_ids": [
+    {
+      "model": "naive_bayes",
+      "case_id": "integration_naive_bayes"
+    },
+    {
+      "model": "logistic_regression",
+      "case_id": "integration_logistic_regression"
+    },
+    {
+      "model": "lstm",
+      "case_id": "integration_lstm"
+    },
+    {
+      "model": "gru",
+      "case_id": "integration_gru"
+    },
+    {
+      "model": "astrobert",
+      "case_id": "integration_astrobert"
+    },
+    {
+      "model": "svd",
+      "case_id": "integration_svd"
+    },
+    {
+      "model": "autoencoder_2d",
+      "case_id": "integration_autoencoder_2d"
+    },
+    {
+      "model": "autoencoder_32d",
+      "case_id": "integration_autoencoder_32d"
+    }
+  ],
+  "files": [
+    "naive_bayes_integration_naive_bayes.json",
+    "naive_bayes_integration_naive_bayes_target1034_lime.png",
+    "naive_bayes_integration_naive_bayes_target1034_shap.png",
+    "logistic_regression_integration_logistic_regression.json",
+    "logistic_regression_integration_logistic_regression_target1034_lime.png",
+    "logistic_regression_integration_logistic_regression_target1034_shap.png",
+    "lstm_integration_lstm.json",
+    "lstm_integration_lstm_target1_lime.png",
+    "lstm_integration_lstm_target1_shap.png",
+    "gru_integration_gru.json",
+    "gru_integration_gru_target0_lime.png",
+    "gru_integration_gru_target0_shap.png",
+    "astrobert_integration_astrobert.json",
+    "astrobert_integration_astrobert_target1592_lime.png",
+    "astrobert_integration_astrobert_target1592_shap.png",
+    "svd_integration_svd.json",
+    "svd_integration_svd_target14_lime.png",
+    "svd_integration_svd_target14_shap.png",
+    "svd_integration_svd_target4_lime.png",
+    "svd_integration_svd_target4_shap.png",
+    "autoencoder_2d_integration_autoencoder_2d.json",
+    "autoencoder_2d_integration_autoencoder_2d_target0_lime.png",
+    "autoencoder_2d_integration_autoencoder_2d_target0_shap.png",
+    "autoencoder_32d_integration_autoencoder_32d.json",
+    "autoencoder_32d_integration_autoencoder_32d_target0_lime.png",
+    "autoencoder_32d_integration_autoencoder_32d_target0_shap.png",
+    "aggregate_0_naive_bayes_lime.png",
+    "aggregate_1_naive_bayes_shap.png",
+    "aggregate_2_logistic_regression_lime.png",
+    "aggregate_3_logistic_regression_shap.png",
+    "aggregate_4_lstm_lime.png",
+    "aggregate_5_lstm_shap.png",
+    "aggregate_6_gru_lime.png",
+    "aggregate_7_gru_shap.png",
+    "aggregate_8_astrobert_lime.png",
+    "aggregate_9_astrobert_shap.png",
+    "aggregate_10_svd_lime.png",
+    "aggregate_11_svd_shap.png",
+    "aggregate_12_svd_lime.png",
+    "aggregate_13_svd_shap.png",
+    "aggregate_14_autoencoder_2d_lime.png",
+    "aggregate_15_autoencoder_2d_shap.png",
+    "aggregate_16_autoencoder_32d_lime.png",
+    "aggregate_17_autoencoder_32d_shap.png",
+    "token_influences.csv",
+    "aggregate_mean_absolute_influence.csv",
+    "index.html"
+  ]
+}

@@ -4,11 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "astroconcepts-nlp"
-version = "0.1.0"
-description = "Multi-label NLP experiments for astronomy research abstracts"
+version = "0.2.0"
+description = "Astronomy multi-label NLP with reusable models, SVD/autoencoder and LIME/SHAP explanations"
 readme = "README.md"
 requires-python = ">=3.10"
 dynamic = ["dependencies"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }

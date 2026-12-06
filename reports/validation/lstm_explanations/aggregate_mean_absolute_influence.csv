@@ -1,0 +1,9 @@
+model,target,method,units,token,mean_absolute_influence,n_explained_cases,case_ids
+lstm,B,lime,probability,galaxy,0.005848487621208064,1,custom
+lstm,B,lime,probability,planet,0.0006745369058967106,1,custom
+lstm,B,lime,probability,stars,4.350685504074498e-05,1,custom
+lstm,B,lime,probability,orbit,2.7899894749713826e-05,1,custom
+lstm,B,shap,probability,galaxy,0.007799267768859863,1,custom
+lstm,B,shap,probability,stars,0.0,1,custom
+lstm,B,shap,probability,planet,0.0,1,custom
+lstm,B,shap,probability,orbit,0.0,1,custom

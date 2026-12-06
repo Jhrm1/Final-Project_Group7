@@ -1,0 +1,9 @@
+model,case_id,task,target_index,target,method,units,token_index,token,start,end,weight
+lstm,custom,classification,1,B,lime,probability,0,galaxy,0,6,0.005848487621208064
+lstm,custom,classification,1,B,lime,probability,1,stars,7,12,4.350685504074498e-05
+lstm,custom,classification,1,B,lime,probability,2,planet,13,19,-0.0006745369058967106
+lstm,custom,classification,1,B,lime,probability,3,orbit,20,25,-2.7899894749713826e-05
+lstm,custom,classification,1,B,shap,probability,0,galaxy ,0,7,0.007799267768859863
+lstm,custom,classification,1,B,shap,probability,1,stars ,7,13,0.0
+lstm,custom,classification,1,B,shap,probability,2,planet ,13,20,0.0
+lstm,custom,classification,1,B,shap,probability,3,orbit,20,25,0.0

@@ -1,0 +1,271 @@
+{
+  "schema_version": "1.0",
+  "case_id": "custom",
+  "generated_at_utc": "2026-12-06T13:51:36.669796+00:00",
+  "model": "astrobert",
+  "task": "classification",
+  "source": {
+    "type": "custom_text"
+  },
+  "text": "Galaxy evolution and star formation in molecular clouds.",
+  "true_labels": null,
+  "predictor_metadata": {
+    "artifact": "/home/ubuntu/projects/final/NLP_Final_Project-hesham_astrobert_2026-12-05/reports/models/best_astrobert",
+    "max_length": 512,
+    "tokenization": "saved AstroBERT subword tokenizer (case preserved)",
+    "encoder_sha256": "2d99037f1483cf0cf61339d085fb9593de71adfe9e0d6a14e00183c6cf877891",
+    "head_sha256": "3dc76e4b2a7f4f33d37fd4b7c796a4be862f1018e62c06d481515ef33426897e",
+    "device": "cpu",
+    "scope": "original archived fine-tuned model; weights unchanged",
+    "score_units": "uncalibrated independent sigmoid probability"
+  },
+  "input_info": {
+    "input_tokens": 11,
+    "max_tokens": 512,
+    "truncated": false,
+    "tokenization": "saved AstroBERT subwords including special tokens",
+    "truncation_note": "Each perturbed input is independently tokenized and truncated; text beyond the original limit can enter when earlier words are removed."
+  },
+  "selection": {
+    "rule": "explicit",
+    "top_labels": 1
+  },
+  "config": {
+    "seed": 42,
+    "num_samples": 64,
+    "max_evals": 129,
+    "num_features": 20,
+    "batch_size": 8,
+    "deletion_k": 3
+  },
+  "targets": [
+    {
+      "index": 1592,
+      "name": "star formation",
+      "score": 0.9103456735610962,
+      "units": "probability",
+      "methods": {
+        "lime": {
+          "method": "lime",
+          "implementation": "lime.lime_text.LimeTextExplainer (position-specific binary target)",
+          "library_version": "0.2.0.1",
+          "mask_token": "[MASK]",
+          "tokenization": "position-specific whitespace tokens",
+          "num_samples": 64,
+          "num_features_selected": 8,
+          "intercept": 0.3026980689086087,
+          "local_prediction": 0.9811827979459395,
+          "original_score": 0.9103456735610962,
+          "local_prediction_error": 0.07083712438484335,
+          "local_prediction_absolute_error": 0.07083712438484335,
+          "local_weighted_r2": 0.7574754034833892,
+          "fit_note": "Weighted in-neighborhood surrogate fit, not held-out predictive accuracy.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "Galaxy",
+              "start": 0,
+              "end": 6,
+              "weight": 0.0882406849106624,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 1,
+              "token": "evolution",
+              "start": 7,
+              "end": 16,
+              "weight": 0.07840584950302262,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 2,
+              "token": "and",
+              "start": 17,
+              "end": 20,
+              "weight": -0.02060499907551909,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 3,
+              "token": "star",
+              "start": 21,
+              "end": 25,
+              "weight": 0.04658408399356881,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 4,
+              "token": "formation",
+              "start": 26,
+              "end": 35,
+              "weight": 0.1362893227389328,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 5,
+              "token": "in",
+              "start": 36,
+              "end": 38,
+              "weight": 0.13419629659030813,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 6,
+              "token": "molecular",
+              "start": 39,
+              "end": 48,
+              "weight": 0.07300932913554822,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 7,
+              "token": "clouds.",
+              "start": 49,
+              "end": 56,
+              "weight": 0.14236416124080686,
+              "selected_in_surrogate": true
+            }
+          ],
+          "units": "probability",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              7,
+              4,
+              5
+            ],
+            "removed_tokens": [
+              "clouds.",
+              "formation",
+              "in"
+            ],
+            "k": 3,
+            "original_score": 0.9103456735610962,
+            "score_after_deletion": 0.6706826090812683,
+            "score_drop": 0.23966306447982788,
+            "random_removed_token_indices": [
+              0,
+              5,
+              7
+            ],
+            "random_score_after_deletion": 0.8124337196350098,
+            "random_score_drop": 0.09791195392608643,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        },
+        "shap": {
+          "method": "shap",
+          "implementation": "shap.Explainer / permutation / text masker",
+          "library_version": "0.49.1",
+          "mask_token": "[MASK]",
+          "masker_mask_string": " [MASK] ",
+          "tokenization": "position-specific whitespace text masker",
+          "requested_max_evals": 129,
+          "effective_max_evals": 129,
+          "minimum_evals": 17,
+          "token_count": 8,
+          "base_value": 0.02781103178858757,
+          "sum_attributions": 0.8825346417725087,
+          "base_plus_sum": 0.9103456735610963,
+          "original_score": 0.9103456735610962,
+          "additivity_residual": -1.1102230246251565e-16,
+          "baseline_note": "The same text with all masker tokens replaced by [MASK].",
+          "additivity_note": "An accounting check; does not establish faithfulness or model correctness.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "Galaxy ",
+              "start": 0,
+              "end": 7,
+              "weight": 0.13351712775017535
+            },
+            {
+              "token_index": 1,
+              "token": "evolution ",
+              "start": 7,
+              "end": 17,
+              "weight": 0.12925145854907377
+            },
+            {
+              "token_index": 2,
+              "token": "and ",
+              "start": 17,
+              "end": 21,
+              "weight": 0.05065022861318929
+            },
+            {
+              "token_index": 3,
+              "token": "star ",
+              "start": 21,
+              "end": 26,
+              "weight": 0.015549351062093462
+            },
+            {
+              "token_index": 4,
+              "token": "formation ",
+              "start": 26,
+              "end": 36,
+              "weight": 0.2551224130604948
+            },
+            {
+              "token_index": 5,
+              "token": "in ",
+              "start": 36,
+              "end": 39,
+              "weight": 0.09429829780544553
+            },
+            {
+              "token_index": 6,
+              "token": "molecular ",
+              "start": 39,
+              "end": 49,
+              "weight": 0.03278993149953229
+            },
+            {
+              "token_index": 7,
+              "token": "clouds.",
+              "start": 49,
+              "end": 56,
+              "weight": 0.1713558334325041
+            }
+          ],
+          "units": "probability",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              4,
+              7,
+              0
+            ],
+            "removed_tokens": [
+              "formation ",
+              "clouds.",
+              "Galaxy "
+            ],
+            "k": 3,
+            "original_score": 0.9103456735610962,
+            "score_after_deletion": 0.6956536769866943,
+            "score_drop": 0.21469199657440186,
+            "random_removed_token_indices": [
+              0,
+              5,
+              7
+            ],
+            "random_score_after_deletion": 0.8124337196350098,
+            "random_score_drop": 0.09791195392608643,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        }
+      },
+      "threshold": 0.7500000000000001,
+      "meets_threshold": true,
+      "in_recorded_ground_truth": null
+    }
+  ],
+  "prediction_work": {
+    "requested_rows": 192,
+    "unique_texts_evaluated": 78,
+    "model_batch_calls": 20
+  },
+  "interpretation": "Local input influence for this frozen model and masking scheme; not causal importance, scientific truth, or interaction values."
+}

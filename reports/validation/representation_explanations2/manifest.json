@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "case_count": 3,
+  "case_ids": [
+    {
+      "model": "svd",
+      "case_id": "custom"
+    },
+    {
+      "model": "autoencoder_2d",
+      "case_id": "custom"
+    },
+    {
+      "model": "autoencoder_32d",
+      "case_id": "custom"
+    }
+  ],
+  "files": [
+    "svd_custom.json",
+    "svd_custom_target14_lime.png",
+    "svd_custom_target14_shap.png",
+    "svd_custom_target4_lime.png",
+    "svd_custom_target4_shap.png",
+    "autoencoder_2d_custom.json",
+    "autoencoder_2d_custom_target0_lime.png",
+    "autoencoder_2d_custom_target0_shap.png",
+    "autoencoder_32d_custom.json",
+    "autoencoder_32d_custom_target0_lime.png",
+    "autoencoder_32d_custom_target0_shap.png",
+    "aggregate_0_svd_lime.png",
+    "aggregate_1_svd_shap.png",
+    "aggregate_2_svd_lime.png",
+    "aggregate_3_svd_shap.png",
+    "aggregate_4_autoencoder_2d_lime.png",
+    "aggregate_5_autoencoder_2d_shap.png",
+    "aggregate_6_autoencoder_32d_lime.png",
+    "aggregate_7_autoencoder_32d_shap.png",
+    "token_influences.csv",
+    "aggregate_mean_absolute_influence.csv",
+    "index.html"
+  ]
+}

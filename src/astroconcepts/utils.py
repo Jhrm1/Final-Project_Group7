@@ -2,11 +2,11 @@
 utils.py
 Shared data loading + evaluation utilities for the AstroConcepts project.
 
-Owner: Group A
+Owner: Group A 
 Consumers: B (RNN), C (Transformer), D (Autoencoder + XAI)
 
 Usage:
-    from astroconcepts.utils import load_data, evaluate_model, get_label_frequency_bins
+    from utils import load_data, evaluate_model, get_label_frequency_bins
 
     train_texts, train_labels, mlb = load_data("train")
     test_texts,  test_labels,  _   = load_data("test")
@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import os
 import re
-from pathlib import Path
 from typing import Iterable, List, Sequence, Tuple
 
 import numpy as np
@@ -40,12 +39,17 @@ from sklearn.preprocessing import MultiLabelBinarizer
 HF_DATASET_NAME = "adsabs/SciX_UAT_keywords"
 LOCAL_CACHE_DIR = os.environ.get(
     "ASTROCONCEPTS_CACHE",
-    str(Path(__file__).resolve().parents[2] / "data" / "processed"),
+    os.path.abspath(
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "..", "data", "data_cache",
+        )
+    ),
 )
 SPLIT_FILES = {
     "train": "train.jsonl",
     "test":  "test.jsonl",
-    "val":   "val.jsonl",   # optional; if absent we carve val out of train
+    "val":   "val.jsonl",
 }
 RANDOM_SEED = 42
 
@@ -98,61 +102,40 @@ def load_data(
     return_mlb: bool = True,
 ) -> Tuple[List[str], np.ndarray, MultiLabelBinarizer]:
     """
-    Load one split of the AstroConcepts corpus.
+    Load one split of the AstroConcepts corpus from the fixed cache.
 
     Parameters
     ----------
-    split : {"train", "test", "val"}
-    cache_dir : directory holding pre-split .jsonl files (recommended workflow)
+    split : {"train", "val", "test"}
+    cache_dir : directory holding the .jsonl files created by 01_split_data.py
     return_mlb : if True, also return the MultiLabelBinarizer fitted on TRAIN
 
     Returns
     -------
-    texts  : list[str]                — "title + ' ' + abstract"
-    labels : np.ndarray (n, n_labels) — multi-hot 0/1 matrix
-    mlb    : MultiLabelBinarizer      — fitted on train label space (None if return_mlb=False)
+    texts  : list[str]                 title + ' ' + abstract
+    labels : np.ndarray (n, n_labels)  multi-hot 0/1 matrix
+             (list of label lists if return_mlb=False)
+    mlb    : MultiLabelBinarizer fitted on the train label space
+             (None if return_mlb=False)
 
-    Behaviour
-    ---------
-    * If `cache_dir/<split>.jsonl` exists, it is used (this is how Group A
-      guarantees B/C/D see identical splits — run `01_split_data.py` once).
-    * Otherwise, the function falls back to downloading from Hugging Face
-      and, for "train", performs a deterministic 90/10 train/val split
-      with RANDOM_SEED.
+    Notes
+    -----
+    The label-stratified files are created by 01_split_data.py from the
+    Hugging Face train and val splits. Train + val form an ~85% development
+    pool, and test is ~15%; val is held out within the development pool.
+    This function only loads the files; it never creates or changes a split.
     """
-    os.makedirs(cache_dir, exist_ok=True)
+    if split not in SPLIT_FILES:
+        raise ValueError(f"split must be one of {list(SPLIT_FILES)}, got {split!r}")
+
     path = os.path.join(cache_dir, SPLIT_FILES[split])
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f"{path} not found. Run `python 01_split_data.py` first to create "
+            "the fixed stratified split."
+        )
 
-    if os.path.exists(path):
-        records = _read_jsonl(path)
-    else:
-        # ---- Fallback: download from Hugging Face -------------------------
-        try:
-            from datasets import load_dataset  # lazy import
-        except ImportError as e:
-            raise ImportError(
-                "Please `pip install datasets` or run 01_split_data.py first "
-                "to cache the data locally."
-            ) from e
-
-        ds = load_dataset(HF_DATASET_NAME)["train"]
-        records = [dict(row) for row in ds]
-
-        # Deterministic train / val / test split if not yet cached
-        rng = np.random.default_rng(RANDOM_SEED)
-        idx = rng.permutation(len(records))
-        n = len(records)
-        n_train = int(0.85 * n)
-        n_val = int(0.05 * n)
-
-        split_map = {
-            "train": [records[i] for i in idx[:n_train]],
-            "val":   [records[i] for i in idx[n_train:n_train + n_val]],
-            "test":  [records[i] for i in idx[n_train + n_val:]],
-        }
-        for s, recs in split_map.items():
-            _write_jsonl(os.path.join(cache_dir, SPLIT_FILES[s]), recs)
-        records = split_map[split]
+    records = _read_jsonl(path)
 
     texts, label_lists = [], []
     for rec in records:
@@ -165,11 +148,10 @@ def load_data(
         mlb = _get_or_fit_mlb(cache_dir)
         labels = mlb.transform(label_lists)
     else:
-        labels = label_lists  # return raw lists
+        labels = label_lists
         mlb = None
 
     return texts, labels, mlb
-
 
 # ---------------------------------------------------------------------------
 # 3. Label space: fit once on train, persist for reuse
@@ -354,7 +336,7 @@ def get_label_frequency_vector(y_train: np.ndarray) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# 6. Pretty-print helper
+# 6. Pretty-print helper 
 # ---------------------------------------------------------------------------
 def print_metrics(metrics: dict) -> None:
     print("=" * 60)

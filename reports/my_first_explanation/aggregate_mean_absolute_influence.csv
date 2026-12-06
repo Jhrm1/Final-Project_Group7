@@ -1,0 +1,17 @@
+model,target,method,units,token,mean_absolute_influence,n_explained_cases,case_ids
+astrobert,star formation,lime,probability,clouds.,0.14236416124080686,1,custom
+astrobert,star formation,lime,probability,formation,0.1362893227389328,1,custom
+astrobert,star formation,lime,probability,in,0.13419629659030813,1,custom
+astrobert,star formation,lime,probability,Galaxy,0.0882406849106624,1,custom
+astrobert,star formation,lime,probability,evolution,0.07840584950302262,1,custom
+astrobert,star formation,lime,probability,molecular,0.07300932913554822,1,custom
+astrobert,star formation,lime,probability,star,0.04658408399356881,1,custom
+astrobert,star formation,lime,probability,and,0.02060499907551909,1,custom
+astrobert,star formation,shap,probability,formation,0.2551224130604948,1,custom
+astrobert,star formation,shap,probability,clouds.,0.1713558334325041,1,custom
+astrobert,star formation,shap,probability,Galaxy,0.13351712775017535,1,custom
+astrobert,star formation,shap,probability,evolution,0.12925145854907377,1,custom
+astrobert,star formation,shap,probability,in,0.09429829780544553,1,custom
+astrobert,star formation,shap,probability,and,0.05065022861318929,1,custom
+astrobert,star formation,shap,probability,molecular,0.03278993149953229,1,custom
+astrobert,star formation,shap,probability,star,0.015549351062093462,1,custom

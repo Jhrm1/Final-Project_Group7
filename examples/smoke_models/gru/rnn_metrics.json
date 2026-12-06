@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "script": "03_rnn_lstm_gru.py",
+    "owner": "Group B",
+    "git_sha": null,
+    "script_sha256": "400c57f4fe73cd477d7922d1854c3ba7d050aa5bf5d44181fefe84fc774c4784",
+    "utils_sha256": "1d20f7bd1a3d5973458da4333609910a191082d49e62c6a8956b14c494b1c92e",
+    "rnn_sha256": "ae26e61e2b10d39ae0c516c77e4d7a65f70bce7465c493eb78b3b95a44e913f3",
+    "split_sha256": {
+      "train": "4d57f9543cd82c51ce1ee87c506b7cb67d33e02013afb88e4f1386444e385085",
+      "val": "7a2d4e9a6daf6e547d8ac1b98cf7367aea3aafed6ec7dfcf3cd5fc06132e73c8",
+      "test": "657e9940121b3384b3c0b60fb98943b3a3a4a3c991324b97638f265eaa8d30f8"
+    },
+    "label_list_sha256": "849f8d1dc9a6523f6a77b7e87c73751295d254ce8bdfedf7827858b82ced2116",
+    "classes_sha256": "b64e3448a83a5b86466465080361c1a7e1157a27ddccd4b68069cb18caffb74a",
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "torch": "2.5.1+cpu",
+    "sklearn": "1.8.0",
+    "cuda_version": null,
+    "cuda_available": false,
+    "device_name": "cpu",
+    "run_at_utc": "2026-12-06T12:10:28Z",
+    "seed": 42,
+    "max_len": 12,
+    "embed_dim": 8,
+    "hidden_dim": 8,
+    "num_layers": 1,
+    "dropout": 0.3,
+    "batch_size": 4,
+    "grad_accum_steps": 1,
+    "effective_batch_size": 4,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0,
+    "epochs_max": 1,
+    "early_stopping_patience": 3,
+    "pos_weight_clip": [
+      1.0,
+      100.0
+    ],
+    "threshold_grid": [
+      0.05,
+      0.1,
+      0.15000000000000002,
+      0.2,
+      0.25,
+      0.3,
+      0.35000000000000003,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6000000000000001,
+      0.6500000000000001,
+      0.7000000000000001,
+      0.7500000000000001,
+      0.8,
+      0.8500000000000001,
+      0.9000000000000001
+    ],
+    "num_labels_mlb": 2,
+    "prediction_rule": "Score >= threshold, with top-1 fallback for empty predictions.",
+    "selection_split": "val",
+    "test_used_for_selection": false,
+    "scope": "smoke_nonbenchmark"
+  },
+  "data": {
+    "train_records": 4,
+    "val_records": 2,
+    "num_labels": 2,
+    "train_word_count_p95": 3
+  },
+  "models": {
+    "gru": {
+      "config": {
+        "model": "gru",
+        "hidden_dim": 8,
+        "num_layers": 1,
+        "dropout": 0.3,
+        "seed": 42,
+        "epochs": 1,
+        "smoke_batches": 1
+      },
+      "threshold": 0.05,
+      "val_macro_f1_at_best_threshold": 0.6666666666666666,
+      "best_epoch": 1,
+      "train_curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.7295597791671753,
+          "val_threshold": 0.05,
+          "val_macro_f1": 0.6666666666666666,
+          "val_micro_f1": 0.6666666666666666,
+          "validation_records_evaluated": 2
+        }
+      ],
+      "checkpoint_path": "gru_model.pt",
+      "pos_weight_summary": {
+        "min": 1.0,
+        "median": 1.0,
+        "max": 1.0,
+        "clip": [
+          1.0,
+          100.0
+        ]
+      },
+      "test_evaluated": false,
+      "is_smoke_run": true
+    }
+  }
+}
