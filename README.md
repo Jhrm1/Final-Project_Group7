@@ -1,53 +1,64 @@
-# AstroConcepts NLP — Explainability Edition 0.2.0
+# AstroConcepts NLP
 
-Predict multiple astronomy concepts from a paper's title and abstract, compare
-classical/recurrent/transformer classifiers, explore SVD/autoencoder representations,
-and explain frozen outputs with **actual LIME and SHAP**.
+AstroConcepts predicts astronomy concepts from paper text and provides tools to
+inspect model predictions. The project includes classical multi-label
+classifiers, recurrent neural networks, AstroBERT fine-tuning, SVD/autoencoder
+representations, and local LIME/SHAP explanations.
 
-This release integrates the supplied Group B runners, supplies their missing trainer
-interfaces, fixes the autoencoder visualization, and adds `scripts/06_lime_shap.py`.
-The original full-data AstroBERT encoder, classification head, tokenizer, dataset,
-and historical evaluation results are included. The original model weights are unchanged.
+The classifiers predict each concept independently. The autoencoder measures
+reconstruction of a compressed text representation; it is not a concept
+classifier. LIME and SHAP explain a selected saved model output and do not
+retrain or validate the model.
 
-## Start here
+## Contents
 
-1. Install the project using the instructions below.
-2. Open `reports/validation/all_model_explanations/index.html` to inspect the included
-   explanation examples immediately. It is a standalone HTML file with embedded figures.
-3. Run a new explanation using the original trained AstroBERT checkpoint:
+- [Project links and QR codes](#project-links-and-qr-codes)
+- [Quick start](#quick-start)
+- [Streamlit chatbot](#streamlit-chatbot)
+- [Data](#data)
+- [Run the workflows](#run-the-workflows)
+- [Run individual programs](#run-individual-programs)
+- [Prediction and explanations](#prediction-and-explanations)
+- [Artifacts and output locations](#artifacts-and-output-locations)
+- [Latest full-run results](#latest-full-run-results)
+- [Repository structure](#repository-structure)
+- [Tests and further reading](#tests-and-further-reading)
 
-```bash
-python scripts/06_lime_shap.py --model astrobert \
-  --text "Galaxy evolution and star formation in molecular clouds." \
-  --labels "star formation" --methods lime shap \
-  --num-samples 64 --max-evals 129 --device cpu \
-  --output-dir reports/my_first_explanation
-```
+## Project links and QR codes
 
-Open `reports/my_first_explanation/index.html`. The same directory contains per-case
-JSON, token-level CSV, signed influence plots, sample aggregate plots and a manifest.
+The two QR codes open different destinations:
 
-To recreate the supplied report for all eight adapters without training:
+<table>
+  <thead>
+    <tr>
+      <th align="center">GitHub repository branch</th>
+      <th align="center">Streamlit chatbot setup</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center">
+        <a href="https://github.com/Jhrm1/NLP_Final_Project/tree/Combined_final_12_08_26">
+          <img src="docs/images/github-branch-qr.png" width="180" alt="QR code linking to the Combined_final_12_08_26 GitHub branch" />
+        </a>
+      </td>
+      <td align="center">
+        <a href="https://github.com/Jhrm1/NLP_Final_Project/blob/Combined_final_12_08_26/README.md#streamlit-chatbot">
+          <img src="docs/images/streamlit-setup-qr.png" width="180" alt="QR code linking to the Streamlit chatbot setup instructions" />
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center">Browse the source code, documentation, and project files.</td>
+      <td align="center">Open the local setup instructions. This is not a live app link.</td>
+    </tr>
+  </tbody>
+</table>
 
-```bash
-python scripts/run_explanation_demo.py --output-dir reports/my_adapter_demo
-```
+## Quick start
 
-This command uses the exact artifact locations in the inventory below and labels each
-model's training scope in the report.
-
-**Model availability matters:** the historical Naive Bayes/logistic-regression fitted
-pipelines and historical LSTM/GRU weights were absent from the uploaded project.
-Their full-data metrics remain historical evidence, not results of the new smoke models.
-This release can train, save, reload and explain all five classifier families. It also
-includes clearly marked small validation models to demonstrate every adapter without
-requiring full training first. See the inventory below before comparing outputs.
-
-## Installation
-
-Python 3.10+ is supported by the project constraints; the delivered release was verified
-on Python 3.12 with CPU PyTorch. A fresh Python 3.12 virtual environment is recommended.
-From the extracted project directory:
+Use Python 3.10 or later. A fresh Python 3.12 environment is recommended.
+From the repository root:
 
 ```bash
 python -m venv .venv
@@ -56,120 +67,257 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Windows activation: `.venv\Scripts\activate`.
-For a CPU-only Linux installation, install a CPU PyTorch build first if desired:
+On Windows, activate the environment with `.venv\Scripts\activate`. For
+CPU-only Linux, install a CPU build of PyTorch before the project dependencies:
 
 ```bash
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e ".[dev]"
 ```
 
-`requirements.txt` declares compatible dependency ranges. LIME is pinned to 0.2.0.1
-and SHAP to 0.49.1. The older SHAP 0.46 failed with the verification environment's
-NumPy 2.3.5; it is not used in this release. `reports/validation/environment.json`
-records the packages actually used to verify the release. No virtual environment,
-downloaded package cache, or machine-specific dependency directory is bundled.
+The package requires Python 3.10 or later. The optional `dev` dependencies
+install pytest. GPU runs require a CUDA-compatible PyTorch installation and a
+working NVIDIA driver.
 
-The original AstroBERT checkpoint loads locally without a Hugging Face download.
-Regenerating data or starting new AstroBERT fine-tuning requires internet access.
+## Streamlit chatbot
 
-## Data and historical results
+The chat-style demonstration accepts a paper title and abstract, then:
 
-All real-data scripts share `data/data_cache/` (override with `ASTROCONCEPTS_CACHE`).
-The cached corpus has 21,702 papers: 16,475 train, 1,899 validation, and 3,328 test.
-The model label space contains 1,864 observed concepts, not all 2,367 concepts mentioned
-in the original proposal. The split script nominally holds out 15% test and 10% of the
-remaining development pool for validation; iterative allocation yields the counts above.
+1. Shows the saved AstroBERT model's threshold-selected UAT concept names.
+2. Places the paper on the autoencoder's learned 2D map and describes its
+   reconstruction relative to held-out papers.
+3. Lets you choose a suggested concept and generate LIME and SHAP word-influence
+   charts for that prediction.
 
-The cache is already included. To deliberately rebuild it:
+The interface intentionally hides probability values, reconstruction scores,
+raw explanation tables, and JSON/CSV analysis output. It displays concept names,
+plots, and plain-language interpretations instead. Explanations are local
+perturbation results, not causal evidence. Autoencoder reconstruction describes
+compression fit and does not explain or predict UAT concepts.
+
+The app is not publicly deployed. The Streamlit QR code above opens these setup
+instructions, not an online chatbot. To try the app, run it locally after
+installing the dependencies and preparing the model artifacts below.
+
+Start the app from the repository root after installing the dependencies:
+
+```bash
+streamlit run scripts/streamlit_app.py
+```
+
+By default, the app looks for the AstroBERT model in
+`reports/models/best_astrobert/` and the autoencoder bundle in
+`reports/models/autoencoder/`. Use the sidebar to select other local artifact
+directories. For the completed EC2 run, point the app to its autoencoder bundle:
+
+```bash
+export ASTROCONCEPTS_ASTROBERT_DIR=reports/models/best_astrobert
+export ASTROCONCEPTS_AUTOENCODER_DIR=reports/pipeline_runs/20261208T013729Z/autoencoder/models/autoencoder
+streamlit run scripts/streamlit_app.py
+```
+
+The reconstruction comparison uses `metrics/autoencoder_metrics.json` beside
+the selected run's output directory. Set `ASTROCONCEPTS_AUTOENCODER_METRICS` if
+that file is stored elsewhere. The data cache is not needed for this app, but
+the trained model and autoencoder artifacts must exist locally. The Streamlit
+app computes explanations for the submitted text in the current session; it
+does not save the paper or explanation outputs to report files. Longer abstracts
+can take more time because SHAP evaluates masked versions of the text.
+
+## Data
+
+The experiment scripts read three JSONL splits from `data/data_cache/` by
+default: `train.jsonl`, `val.jsonl`, and `test.jsonl`. The cache may not be
+present in a clean checkout. Normal training, evaluation, and prediction do not
+download or rebuild it automatically.
+
+To download the SciX UAT dataset and create the fixed, label-aware splits:
 
 ```bash
 python scripts/01_split_data.py
 ```
 
-`load_data()` does not download missing files. Rebuilding splits invalidates checkpoints
-and experiment results that depend on the old partition. Group B checkpoints record
-split fingerprints and reject inconsistent frozen evaluation.
+This requires internet access to Hugging Face (`adsabs/SciX_UAT_keywords`).
+The shared loader creates the label-mapping cache when needed. The previously
+used corpus contained 21,702 papers: 16,475 train, 1,899 validation, and 3,328
+test records, with 1,864 observed concepts. Rebuilding the splits can invalidate
+saved checkpoints and make earlier evaluation results incomparable. Keep the
+same cache for comparable runs, or use a separate project copy for a new split.
 
-Historical test Macro-F1: logistic regression 0.2073, AstroBERT 0.1865, Naive Bayes
-0.1860, GRU 0.1214, LSTM 0.1121. These numbers describe the archived experiments.
-The release has not rerun the full experiment suite and makes no new accuracy claim.
+To use a cache in another location, set `ASTROCONCEPTS_CACHE`:
 
-## Supported outputs and saved artifacts
+```bash
+export ASTROCONCEPTS_CACHE=/path/to/data_cache
+```
 
-| Model option | Explained output | Included ready-to-load artifact |
+The small files in `examples/smoke_data/` are synthetic software fixtures. They
+are not the astronomy corpus and must not be used to claim model performance.
+
+## Run the workflows
+
+[`scripts/run_pipeline.py`](scripts/run_pipeline.py) is the workflow driver. It
+runs the selected stages in dependency order, stops when a command fails, and
+places isolated run artifacts under
+`reports/pipeline_runs/<UTC-timestamp>/` when applicable.
+
+### Smoke workflow
+
+Smoke mode is the default. It runs small checks where supported and does not
+run EDA or AstroBERT fine-tuning:
+
+```bash
+python scripts/run_pipeline.py
+```
+
+The default stage selection includes baselines, LSTM/GRU train-and-evaluate,
+the autoencoder, and the explanation demo. To run only stages that create new
+smoke artifacts, excluding the demo's separate prerequisites:
+
+```bash
+python scripts/run_pipeline.py --stages baselines rnn autoencoder
+```
+
+The explanation demo expects prepared artifacts at its documented standard
+locations. It does not automatically explain the timestamped RNN and
+autoencoder outputs produced by the driver.
+
+### Full workflow
+
+Run the full training stages on the machine that has the checkout, data, and
+required compute resources:
+
+```bash
+python scripts/run_pipeline.py --mode full \
+  --stages baselines eda rnn bert autoencoder --require-cuda
+```
+
+To include the explanation demo as the final stage:
+
+```bash
+python scripts/run_pipeline.py --mode full --stages all --require-cuda
+```
+
+The `all` selector runs every stage compatible with the selected mode, except
+the data stage. The explanation demo requires pre-existing smoke/example
+artifacts plus an AstroBERT checkpoint; prepare those artifacts before
+including `explanations`. Its input paths are listed under
+[Explanation prerequisites](#explanation-prerequisites).
+
+### Stages and execution order
+
+| Stage | Program | What it does |
 |---|---|---|
-| `astrobert` | Independent concept probability | Original full-data checkpoint in `reports/models/best_astrobert/` |
-| `naive_bayes` | Independent concept probability | Small actual-data integration model in `reports/smoke_baselines/` |
-| `logistic_regression` | Independent concept probability | Small actual-data integration model in `reports/smoke_baselines/` |
-| `lstm` | Independent concept probability | Tiny synthetic fixture in `examples/smoke_models/lstm/` |
-| `gru` | Independent concept probability | Tiny synthetic fixture in `examples/smoke_models/gru/` |
-| `svd` | Selected normalized SVD coordinate | Small actual-data bundle in `reports/smoke_autoencoder/models/autoencoder/` |
-| `autoencoder_2d` | Reconstruction MSE of the direct 2D model | Same autoencoder bundle |
-| `autoencoder_32d` | Reconstruction MSE of the main model | Same bundle; full default 32D, smoke main is explicitly **8D** |
-The experiments use the fixed, label-stratified SciX UAT splits committed in
-`data/data_cache/`. The shared loader reads the cached JSONL files.
-Set `ASTROCONCEPTS_CACHE` to use a copy of those files elsewhere.
+| `data` | `scripts/01_split_data.py` | Downloads the source corpus and creates train, validation, and test splits. |
+| `baselines` | `scripts/02_baseline_nb_lr.py` | Fits Naive Bayes and logistic-regression baselines. |
+| `eda` | `scripts/02b_plots_eda.py` | Creates exploratory and comparison plots; requires baseline metrics. |
+| `rnn` | `scripts/03_rnn_lstm_gru.py` | Trains and evaluates LSTM and GRU models. |
+| `bert` | `scripts/04_bert_finetune.py` | Fine-tunes and evaluates AstroBERT. |
+| `autoencoder` | `scripts/05_autoencoder_viz.py` | Fits SVD and autoencoder representations and creates visualizations. |
+| `explanations` | `scripts/run_explanation_demo.py` | Produces a report with LIME and SHAP explanations for prepared artifacts. |
 
-To regenerate splits deliberately from `adsabs/SciX_UAT_keywords`, run
-`python scripts/01_split_data.py`. For comparable experiments, use the committed
-splits, which hold out about 15% for testing and use a validation set drawn from
-the remaining records.
+The driver orders selected stages as shown, regardless of the order supplied on
+the command line. It does not select `data` with `--stages all`, because
+regenerating data overwrites the configured cache. Rebuild data explicitly:
 
-The name `autoencoder_32d` selects the saved **main** model. Its actual dimension is
-read from the bundle and displayed in explanation metadata and HTML. It is 32 for
-full default training and 8 for the supplied smoke run. None of the small models is
-a replacement for the missing historical full-data model weights.
+```bash
+python scripts/run_pipeline.py --stages data --rebuild-data
+```
 
-## Train and evaluate the classifiers
+The data stage must be selected together with `--rebuild-data`. If EDA is run
+without the baselines stage, an existing
+`reports/metrics/baseline_metrics.json` must be available. The driver validates
+that the three split files exist before data-dependent stages run.
 
-### Classical models
+Useful driver options:
+
+```bash
+python scripts/run_pipeline.py --mode full --stages all --dry-run
+python scripts/run_pipeline.py --mode smoke --stages rnn --run-dir reports/my_rnn_run
+python scripts/run_pipeline.py --mode full --stages rnn autoencoder --require-cuda
+```
+
+`--dry-run` prints the planned commands without running them. `--require-cuda`
+fails early if CUDA is unavailable. Full AstroBERT runs use their established
+`reports/` locations and may resume a saved sweep; archive prior sweep progress
+and model outputs before intentionally starting an independent experiment.
+
+## Run individual programs
+
+All commands below are run from the repository root.
+
+### Classical baselines and EDA
 
 ```bash
 python scripts/02_baseline_nb_lr.py
 python scripts/02b_plots_eda.py
 ```
 
-Both fitted TF-IDF pipelines, label orders and validation-selected thresholds are saved
-under `reports/models/baselines/`. The selected Naive Bayes smoothing value is recorded.
-Validation and test use the same threshold-plus-top-one-fallback decision rule.
-The default full run writes current results under `reports/metrics/`.
-Use an explicit output directory for an isolated experiment:
+For an isolated baseline run:
 
 ```bash
-python scripts/02_baseline_nb_lr.py --output-dir reports/my_baselines --jobs 2
+python scripts/02_baseline_nb_lr.py \
+  --output-dir reports/my_baselines --jobs 2
+python scripts/02_baseline_nb_lr.py --smoke \
+  --output-dir reports/my_smoke_baselines
 ```
 
-To run only a small wiring check without replacing historical metrics:
+EDA uses the baseline metrics and outputs. Run baselines first unless those
+metrics already exist.
+
+### LSTM and GRU
+
+Training selects model weights and thresholds using validation data.
+Evaluation is a separate command and should use a fresh output directory:
 
 ```bash
-python scripts/02_baseline_nb_lr.py --smoke --output-dir reports/my_smoke_baselines
-```
-
-### Bidirectional LSTM and GRU
-
-Train selects model weights and thresholds only from validation; evaluate is separate.
-
-```bash
-python scripts/03_rnn_lstm_gru.py train --model lstm --output-dir reports/runs/lstm
-python scripts/03_rnn_lstm_gru.py train --model gru --output-dir reports/runs/gru
+python scripts/03_rnn_lstm_gru.py train \
+  --model lstm --output-dir reports/runs/lstm
 python scripts/03_rnn_lstm_gru.py evaluate \
-  --checkpoint reports/runs/lstm/lstm_model.pt --output-dir reports/evaluation/lstm
-python scripts/03_rnn_lstm_gru.py evaluate \
-  --checkpoint reports/runs/gru/gru_model.pt --output-dir reports/evaluation/gru
+  --checkpoint reports/runs/lstm/lstm_model.pt \
+  --output-dir reports/evaluation/lstm
 ```
 
-Checkpoints contain vocabulary, classes, architecture, weights, frequencies, threshold,
-maximum length and split fingerprints. New run/evaluation directories must be fresh.
-`--require-cuda` explicitly requires a GPU. No-argument invocation preserves the original
-two-model workflow and historical default output locations.
+Use `--model gru` to train a GRU. To exercise the CUDA training path on a small
+number of batches, add `--smoke-batches 2 --require-cuda` to the training
+command. Checkpoints include the vocabulary, class order, architecture,
+threshold, maximum sequence length, and split fingerprints. Evaluation rejects
+incompatible split data; smoke checkpoints require explicit smoke-evaluation
+options.
 
-The attached Group B orchestration now works with this trainer:
+### AstroBERT
+
+```bash
+python scripts/04_bert_finetune.py
+```
+
+AstroBERT fine-tuning uses the full configured training workflow and writes
+metrics, sweep progress, and the selected checkpoint under `reports/`. It may
+reuse compatible saved sweep progress. Check the report and checkpoint
+timestamps before interpreting an output as a new independent run.
+
+### SVD and autoencoder
+
+```bash
+python scripts/05_autoencoder_viz.py
+python scripts/05_autoencoder_viz.py --smoke
+```
+
+The full configuration uses up to 10,000 TF-IDF terms, 300 SVD dimensions,
+2D and 32D bottlenecks, and early stopping. The smoke configuration is a small
+integration check, not a benchmark. Set `--output-dir` to keep runs separate;
+see [`docs/AUTOENCODER.md`](docs/AUTOENCODER.md) for hyperparameters,
+preprocessing boundaries, output files, and interpretation.
+
+### Group B RNN experiments
+
+The optional Group B scripts run a matched recurrent-model baseline, perform a
+GRU sweep, and evaluate a validation-selected checkpoint on the test split:
 
 ```bash
 bash scripts/run_group_b_baselines.sh reports/group_b_baselines
 python scripts/run_group_b_gru_sweep.py \
-  --baseline-dir reports/group_b_baselines/gru --output-dir reports/group_b_sweep
+  --baseline-dir reports/group_b_baselines/gru \
+  --output-dir reports/group_b_sweep
 python scripts/run_group_b_final_evaluation.py \
   --baseline-dir reports/group_b_baselines \
   --selection reports/group_b_sweep/validation_selection.json \
@@ -177,186 +325,197 @@ python scripts/run_group_b_final_evaluation.py \
   --output-dir reports/group_b_final
 ```
 
-The first two runners require CUDA by default. Explicit CPU usage: add `--allow-cpu`
-to the shell runner and to the sweep. Smoke checkpoints are barred from the final
-comparison runner. The final test comparison freezes validation selection before scoring.
+The baseline launcher and sweep require CUDA by default. Their `--allow-cpu`
+options permit a deliberate CPU run; the baseline launcher accepts the flag
+before the output directory, and the sweep accepts it as a flag. The sweep
+trains each of its three variants once, selects by validation Macro-F1, and
+records split fingerprints and the prediction rule without using test scores
+for selection. The final evaluation uses the validation-selected configuration,
+checks checkpoint and split provenance, and emits frequency-stratified results.
+Smoke checkpoints are not accepted for this comparison. Its
+`--allow-noncanonical-data` option is intended for integration tests; it does
+not bypass checks that the imported reference metrics match the evaluation data.
 
-### AstroBERT
+Portable RNN checkpoints carry their vocabulary, label order, settings,
+threshold, and split fingerprints. The loader accepts either `model_state_dict`
+or the compatible `state_dict` key when that metadata is present; a bare
+weights-only state dictionary is rejected because it cannot identify the
+vocabulary or class order.
 
-The included checkpoint is ready for prediction and explanation. For a training run:
+## Prediction and explanations
 
-```bash
-python scripts/04_bert_finetune.py
-```
+### Make a prediction
 
-This script recognizes the included completed sweep and reuses compatible saved results.
-To retrain, work in a separate project copy and move the previous sweep progress, saved
-predictions and best-model directory together to an archive first. Changing only a data
-file or threshold while retaining prior results is not a valid new experiment.
-Freshly saved models now include inference configuration alongside the separate head.
-
-## SVD and autoencoder
-
-```bash
-python scripts/05_autoencoder_viz.py
-```
-
-Defaults: 10,000 TF-IDF terms, 300 SVD components, 2D and 32D bottlenecks, up to 60
-epochs with early stopping. Internal reconstruction validation is reserved before
-TF-IDF/SVD fitting; test text never fits preprocessing or the 2D projector.
-UMAP is trained on training vectors and transforms held-out vectors. The reusable
-PCA fallback is also fitted only on training vectors.
-
-```bash
-python scripts/05_autoencoder_viz.py --smoke
-python scripts/05_autoencoder_viz.py \
-  --load-bundle reports/smoke_autoencoder/models/autoencoder \
-  --text "A study of galaxy evolution and star formation." \
-  --output-dir reports/new_text_projection
-```
-
-Full artifacts live in `reports/models/autoencoder/`. Smoke artifacts are deliberately
-separate. The bundle includes preprocessing, both models, projector, configuration,
-label metadata and hashes. See [docs/AUTOENCODER.md](docs/AUTOENCODER.md).
-
-## LIME and SHAP examples
-
-Explain a cached validation paper, choosing its two highest-scoring concepts:
-
-```bash
-python scripts/06_lime_shap.py --model astrobert --split val --indices 0 \
-  --top-labels 2 --methods lime shap --output-dir reports/val_explanations
-```
-
-Explain a saved full-trained classical model:
-## Group B RNN runs
-
-Run from the repository root. Use the committed split files in
-`data/data_cache/`: 16,475 train, 1,899 validation, and 3,328 test records with
-1,864 labels. Set `ASTROCONCEPTS_CACHE` if you staged those same files elsewhere.
-The RNN training command uses the training split to build the vocabulary and
-class weights, then selects checkpoints and thresholds on validation data.
-
-On a CUDA host, verify both models and checkpoint reloads before full training:
-
-```bash
-export CUBLAS_WORKSPACE_CONFIG=:4096:8
-python scripts/03_rnn_lstm_gru.py train --model lstm --smoke-batches 2 --require-cuda --output-dir outputs/group-b/smoke-lstm
-python scripts/03_rnn_lstm_gru.py train --model gru --smoke-batches 2 --require-cuda --output-dir outputs/group-b/smoke-gru
-```
-
-For a full run, drop `--smoke-batches 2` and choose a fresh output directory.
-Use `--hidden-dim`, `--num-layers`, `--dropout`, and `--seed` to set the
-architecture and seed. Each run directory includes its configuration and
-fingerprints, validation metrics, learning curve, and checkpoint with vocabulary
-and label order.
-
-For the two matched Issue #7 baselines, use the launcher to run BiLSTM followed by
-BiGRU with hidden size 128, one recurrent layer, post-pooling dropout 0.3, seed
-42, and up to 25 epochs with early stopping. It requires CUDA and writes one log
-per model. Set `GROUP_B_PYTHON` to select the Python executable if needed.
-
-```bash
-bash scripts/run_group_b_baselines.sh outputs/group-b/issue-7-baselines
-```
-
-After selecting the final runs on validation Macro-F1, evaluate a frozen
-checkpoint using a fresh output directory:
-
-```bash
-python scripts/03_rnn_lstm_gru.py evaluate --checkpoint outputs/group-b/gru-baseline/gru_model.pt --output-dir outputs/group-b/test-gru-baseline
-```
-
-## Repository layout
-
-```bash
-python scripts/06_lime_shap.py --model logistic_regression --split test --indices 6 \
-  --labels "star formation" --output-dir reports/lr_explanations
-```
-
-For the bundled small classical models, add `--model-dir reports/smoke_baselines`.
-For a saved Group B model:
-
-```bash
-python scripts/06_lime_shap.py --model gru \
-  --checkpoint reports/runs/gru/gru_model.pt \
-  --split test --indices 6 --output-dir reports/gru_explanations
-```
-
-Explain a representation component or reconstruction error using the ready smoke bundle:
-
-```bash
-python scripts/06_lime_shap.py --model svd \
-  --model-dir reports/smoke_autoencoder/models/autoencoder \
-  --text "Galaxy evolution and star formation." --label-indices 0 \
-  --output-dir reports/svd_explanations
-python scripts/06_lime_shap.py --model autoencoder_32d \
-  --model-dir reports/smoke_autoencoder/models/autoencoder \
-  --text "Galaxy evolution and star formation." \
-  --output-dir reports/ae_explanations
-```
-
-`--models` accepts several names. `--models all` requests all eight adapters and fails
-explicitly if any required full-default artifact is missing. It never substitutes a
-smoke model. Explain one custom checkpoint per invocation when artifacts have different
-locations. Explicit `--labels` and `--label-indices` allow false-positive/false-negative
-case inspection; target selection never tunes model parameters on the test set.
-
-### What the explanations mean
-
-- **LIME for classifiers:** position-specific text perturbations, unchanged model
-  probabilities, and a local weighted linear surrogate for one independent concept.
-  The surrogate is not a new Naive Bayes, RNN or transformer.
-- **LIME for SVD/autoencoder:** actual regression LIME on binary token-presence masks.
-  The unchanged output is a signed SVD coordinate or reconstruction MSE.
-- **SHAP:** actual permutation SHAP with a text masker, restricted to selected outputs.
-  Positive contributions raise that output; negative contributions lower it.
-- **Diagnostics:** LIME local weighted R-squared and local prediction error; SHAP
-  baseline, attribution sum and additivity residual; a descriptive token-deletion check.
-- **Limits:** perturbation-dependent local explanations are not causal evidence, an
-  interaction analysis, calibrated confidence, or proof of scientific correctness.
-  SVD and reconstruction explanations are not explanations of concept classifications.
-
-The SHAP evaluation budget must be at least `2 * token_count + 1`; the CLI increases
-an insufficient budget explicitly and records the effective value. Long abstracts can
-be slow on CPU. Start with one short text/one target and modest budgets. Model input
-truncation and the selected model's actual training scope are displayed in each report.
-
-See [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md) for the detailed method and outputs.
-
-## Ordinary prediction
+Prediction requires a trained model artifact. For example, after training
+AstroBERT:
 
 ```bash
 python scripts/predict.py --model astrobert \
-  --text "We study galaxy evolution and star formation." --top-k 5 --device cpu
+  --text "We study galaxy evolution and star formation." \
+  --top-k 5 --device auto
 ```
 
-This returns ranked scores, thresholded concept predictions and input metadata without
-running an explanation.
+Use `--text-file paper.txt` to read text from a UTF-8 file, or `--output
+prediction.json` to save the JSON result. Other classifier choices include
+`naive_bayes`, `logistic_regression`, `lstm`, and `gru`; their corresponding
+checkpoints must exist. Predictions are independent concept scores, not
+calibrated certainty. The program applies the saved threshold and uses a
+top-one fallback if no concept passes it.
 
-## Verification and project layout
+### Explain a prediction
+
+Explain one concept for a custom text with the saved AstroBERT model:
+
+```bash
+python scripts/06_lime_shap.py --model astrobert \
+  --text "Galaxy evolution and star formation in molecular clouds." \
+  --labels "star formation" --methods lime shap \
+  --num-samples 64 --max-evals 129 --device cpu \
+  --output-dir reports/my_explanation
+```
+
+Open `reports/my_explanation/index.html`. The output directory also includes
+per-case JSON, token-level CSV, plots, and a manifest. To explain a cached
+validation example instead:
+
+```bash
+python scripts/06_lime_shap.py --model astrobert \
+  --split val --indices 0 --top-labels 2 \
+  --methods lime shap --output-dir reports/val_explanations
+```
+
+`--model` accepts classifier and representation adapters. Classifier
+explanations describe one independent concept score. `svd`, `autoencoder_2d`,
+and `autoencoder_32d` explain a representation coordinate or reconstruction
+error, not a concept prediction.
+
+### Explanation prerequisites
+
+The eight-model integration demo can be run with:
+
+```bash
+python scripts/run_explanation_demo.py \
+  --output-dir reports/my_adapter_demo
+```
+
+It does not train models. It expects these artifacts:
+
+- AstroBERT checkpoint: `reports/models/best_astrobert/`
+- Baseline demo models: `reports/smoke_baselines/`
+- LSTM and GRU checkpoints: `examples/smoke_models/lstm/lstm_model.pt` and
+  `examples/smoke_models/gru/gru_model.pt`
+- Autoencoder demo bundle:
+  `reports/smoke_autoencoder/models/autoencoder/`
+
+The baseline, RNN, and autoencoder artifacts are small integration models;
+they are not full-data performance models. The demo fails if any required
+artifact is missing rather than substituting another model.
+
+On a machine with the data cache available, prepare the smoke artifacts with:
+
+```bash
+python scripts/02_baseline_nb_lr.py --smoke \
+  --output-dir reports/smoke_baselines
+python scripts/03_rnn_lstm_gru.py train --model lstm --smoke-batches 2 \
+  --output-dir reports/demo_prep/lstm
+python scripts/03_rnn_lstm_gru.py train --model gru --smoke-batches 2 \
+  --output-dir reports/demo_prep/gru
+cp reports/demo_prep/lstm/lstm_model.pt examples/smoke_models/lstm/lstm_model.pt
+cp reports/demo_prep/gru/gru_model.pt examples/smoke_models/gru/gru_model.pt
+python scripts/05_autoencoder_viz.py --smoke \
+  --output-dir reports/smoke_autoencoder
+```
+
+The AstroBERT checkpoint must also exist at `reports/models/best_astrobert/`;
+create it by running the full AstroBERT training stage. Then run the demo
+command above. Generated `.pt` checkpoint files are local artifacts and are
+not committed.
+
+LIME and SHAP produce local perturbation-based explanations. Their token
+contributions are not causal evidence or proof of scientific correctness.
+SHAP runtime depends on text length and evaluation budget. See
+[`docs/EXPLAINABILITY.md`](docs/EXPLAINABILITY.md) for methods, diagnostics,
+options, and limitations.
+
+## Artifacts and output locations
+
+| Location | Typical contents |
+|---|---|
+| `data/data_cache/` | Local train/validation/test JSONL splits and label metadata. |
+| `examples/smoke_data/` | Small synthetic fixtures for software checks. |
+| `examples/smoke_models/` | Small example metrics/plots; checkpoint files must be generated when absent. |
+| `reports/models/` | Saved full model checkpoints and fitted preprocessing. |
+| `reports/metrics/` | Evaluation metrics and sweep progress. |
+| `reports/figures/` | EDA, training, and representation plots. |
+| `reports/pipeline_runs/<timestamp>/` | Isolated RNN, autoencoder, and explanation outputs from the driver. |
+| `src/astroconcepts/` | Shared loading, inference, model, and explanation code. |
+
+Data caches, trained checkpoints, and reports are runtime artifacts and may not
+be present in a clean checkout. Generate them with the relevant workflow
+before running prediction or explanation commands. AstroBERT uses its standard
+`reports/` paths; the driver's RNN and autoencoder outputs are isolated by run
+timestamp. Do not compare smoke outputs with full-data metrics.
+
+## Latest full-run results
+
+The latest completed full EC2 run finished all requested non-data stages,
+including AstroBERT, autoencoders, and the explanation demo. On the fixed test split,
+AstroBERT achieved macro-F1 **0.1789**, micro-F1 **0.3542**, precision@5
+**0.3851**, and recall@5 **0.5020**. The GRU in the same run achieved macro-F1
+**0.1249** and micro-F1 **0.2938**. AstroBERT improved on the GRU in these
+metrics, though performance on rare concepts remains limited.
+
+These are measured full-run results, not smoke-test scores. The detailed
+metrics and explanation report were written to the EC2 checkout under
+`reports/metrics/bert_metrics.json` and
+`reports/pipeline_runs/20261208T013729Z/`; generated EC2 artifacts are not
+automatically copied into this repository.
+
+## Repository structure
+
+```text
+.
+├── scripts/                 # Data preparation, model runs, prediction, explanations
+├── src/astroconcepts/       # Shared Python package
+├── tests/                   # Regression and integration tests
+├── data/
+│   ├── README.md            # Dataset cache and regeneration notes
+│   ├── data_cache/          # Local generated JSONL splits (may be absent)
+│   └── processed/           # Reserved for local processed data
+├── examples/
+│   ├── smoke_data/          # Synthetic software-test data
+│   └── smoke_models/        # Example metrics/plots and generated checkpoints
+├── reports/                 # Generated metrics, models, figures, and runs
+├── docs/                    # Autoencoder, explainability, and QR-code assets
+├── CHANGELOG.md             # Project history and major delivered changes
+├── pyproject.toml           # Package metadata and pytest configuration
+├── requirements.txt         # Runtime dependencies
+└── VALIDATION_REPORT.md     # Validation scope and known limitations
+```
+
+The numbered scripts are the direct experiment programs; `run_pipeline.py`
+coordinates them. Shared behavior belongs in `src/astroconcepts/`, while
+program-specific argument parsing and execution remain in `scripts/`.
+
+## Tests and further reading
+
+Run the automated test suite from the repository root:
 
 ```bash
 python -m pytest -q
 ```
 
-Read [VALIDATION_REPORT.md](VALIDATION_REPORT.md) for the measured checks and limits.
-Tests exercise actual LIME/SHAP, serialization, held-out preprocessing, complete RNN
-checkpoints, Group B interfaces, attribution diagnostics and HTML escaping. The delivered
-sample reports are functional evidence; smoke performance is not a benchmark claim.
+The latest recorded local test run for this branch completed with 40 passed and
+2 subtests passed. This verifies the software test suite; it is not a fresh
+full-corpus training run. The Streamlit app also requires local model artifacts
+and has not yet been deployed as a public service.
 
-| Location | Contents |
-|---|---|
-| `scripts/` | Data, model training/evaluation, prediction and explanation commands |
-| `src/astroconcepts/` | Shared data, inference, RNN, autoencoder and explainability modules |
-| `data/data_cache/` | Original fixed real-data partitions and label mapping |
-| `reports/metrics/` | Original historical full-data model comparison |
-| `reports/models/best_astrobert/` | Original full-data AstroBERT weights and new inference metadata |
-| `reports/smoke_*` | Small real-data integration runs, visibly labelled |
-| `reports/validation/` | New implementation checks and explanation examples |
-| `examples/` | Tiny synthetic RNN fixtures, not scientific evaluation data |
-| `tests/` | Behavioral and mathematical regression tests |
-| `docs/` | Original proposals and new technical guides |
+Additional documentation:
 
-The proposal/simulator PDFs and original group notes are historical planning material.
-Current executable behavior and commands are documented here and in the new guides.
+- [`docs/EXPLAINABILITY.md`](docs/EXPLAINABILITY.md) — LIME/SHAP implementation,
+  report fields, diagnostics, and limitations.
+- [`docs/AUTOENCODER.md`](docs/AUTOENCODER.md) — preprocessing, training,
+  validation boundaries, saved bundle, and plots.
+- [`data/README.md`](data/README.md) — dataset cache and regeneration details.
+- [`VALIDATION_REPORT.md`](VALIDATION_REPORT.md) — checks performed and their
+  scope.

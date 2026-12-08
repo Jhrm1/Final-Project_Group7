@@ -38,8 +38,12 @@ class BaselineInferenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "bundle identifies"):
                     load_predictor(other_name, checkpoint=Path(directory) / f"{name}.joblib")
                 code = "import json; from astroconcepts.inference import load_predictor; import sys; p=load_predictor(sys.argv[1],model_dir=sys.argv[2]); print(json.dumps(p.predict_proba(['planet atmosphere']).tolist()))"
+                env = os.environ.copy()
+                env["PYTHONPATH"] = os.pathsep.join(
+                    filter(None, (str(ROOT / "src"), env.get("PYTHONPATH")))
+                )
                 completed = subprocess.run([sys.executable, "-c", code, name, directory],
-                                            capture_output=True, text=True, check=True)
+                                            capture_output=True, text=True, check=True, env=env)
                 np.testing.assert_allclose(json.loads(completed.stdout), expected[:1])
 
     def test_missing_model_fails_with_training_instruction(self):
