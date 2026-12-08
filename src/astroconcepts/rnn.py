@@ -89,6 +89,8 @@ def load_checkpoint(path, device="cpu"):
     order and are intentionally rejected. Return ``(model, checkpoint)``.
     """
     checkpoint = torch.load(Path(path), map_location="cpu", weights_only=True)
+    if isinstance(checkpoint, dict) and "model_state_dict" not in checkpoint and "state_dict" in checkpoint:
+        checkpoint = dict(checkpoint, model_state_dict=checkpoint["state_dict"])
     required = {"model_state_dict", "vocab", "classes", "model_settings",
                 "threshold", "label_freq", "split_sha256", "max_len"}
     if not isinstance(checkpoint, dict) or not required.issubset(checkpoint):

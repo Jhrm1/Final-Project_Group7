@@ -9,8 +9,6 @@ if [[ ${1:-} == --allow-cpu ]]; then
 fi
 if [[ $# != 1 ]]; then
     printf 'Usage: bash %s [--allow-cpu] OUTPUT_DIRECTORY\n' "$0" >&2
-if [[ $# != 1 ]]; then
-    printf 'Usage: bash %s OUTPUT_DIRECTORY\n' "$0" >&2
     exit 2
 fi
 
@@ -36,7 +34,6 @@ if [[ $allow_cpu == 0 ]]; then
 else
     printf 'CPU fallback was explicitly allowed; recorded provenance identifies the actual device.\n'
 fi
-run_args=(--hidden-dim 128 --num-layers 1 --dropout 0.3 --seed 42 --epochs 25 --require-cuda)
 for model in lstm gru; do
     printf '[%s] Starting %s baseline\n' "$(date -u +%FT%TZ)" "$model"
     "$python_bin" -u scripts/03_rnn_lstm_gru.py train \

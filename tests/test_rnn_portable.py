@@ -43,6 +43,29 @@ class RecurrentArchitectureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Incomplete RNN checkpoint"):
                 load_checkpoint(path)
 
+    def test_load_checkpoint_accepts_legacy_state_dict_key_with_full_metadata(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "legacy_full.pt"
+            model = RNNClassifier(4, 3, 2, 2, rnn_type="gru").eval()
+            torch.save({
+                "state_dict": model.state_dict(),
+                "vocab": {"<pad>": 0, "<unk>": 1, "star": 2, "galaxy": 3},
+                "classes": ["A", "B"],
+                "model_settings": {
+                    "vocab_size": 4, "embed_dim": 3, "hidden_dim": 2,
+                    "num_labels": 2, "rnn_type": "gru", "pad_idx": 0,
+                    "dropout": 0.3, "num_layers": 1,
+                },
+                "threshold": 0.6,
+                "label_freq": [10, 5],
+                "split_sha256": {"train": "t", "val": "v", "test": "s"},
+                "max_len": 8,
+            }, path)
+            reloaded, ckpt = load_checkpoint(path, device="cpu")
+            x = torch.tensor([[2, 3, 0, 0]])
+            torch.testing.assert_close(model(x), reloaded(x), rtol=0, atol=0)
+            self.assertEqual(ckpt["threshold"], 0.6)
+
 
 class FrozenEvaluationTests(unittest.TestCase):
     @classmethod

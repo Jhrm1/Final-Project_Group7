@@ -235,7 +235,6 @@ def plot_train_curve(history, lr, out_path):
 
 
 def save_best_model(model, tokenizer, label_list, threshold):
-def save_best_model(model, tokenizer, label_list):
     """Save everything 06_lime_shap.py needs to rebuild the model.
 
     The astroBERT part and the tokenizer are saved the usual Hugging Face way.
@@ -317,7 +316,6 @@ def main():
         # test is never used to pick anything.
         if all(run["val_macro_f1"] > r["val_macro_f1"] for r in sweep):
             save_best_model(model, tokenizer, list(mlb.classes_), run["threshold"])
-            save_best_model(model, tokenizer, list(mlb.classes_))
             test_prob = predict(model, test_loader)
             np.savez_compressed(TEST_PRED_FILE, test_probs=test_prob.astype(np.float32),
                                 test_labels=test_labels.astype(np.int8),
@@ -339,7 +337,6 @@ def main():
     saved_classes = json.loads((BEST_DIR / "label_list.json").read_text(encoding="utf-8"))
     if saved_classes != list(mlb.classes_):
         raise ValueError("Saved AstroBERT label order differs from the current dataset.")
-    test_prob = np.load(TEST_PRED_FILE)["test_probs"]
 
     lr, thr = best_run["learning_rate"], best_run["threshold"]
     print(f"\nBest learning rate: {lr:g} (val macro-F1 {best_run['val_macro_f1']:.4f}, threshold {thr:.2f})")
