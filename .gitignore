@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .Python
+.pytest_cache/
 .venv/
 venv/
 env/
@@ -14,17 +15,18 @@ dist/
 .ipynb_checkpoints/
 
 # Local data and model artifacts
-/data/processed/*
-!/data/processed/.gitkeep
-/outputs/
-/wandb/
+/Code/data/data_cache/
+/Code/data/processed/*
+!/Code/data/processed/.gitkeep
+/Code/outputs/
+/Code/wandb/
 
 # Local environment and operating-system files
 .env
 .DS_Store
 
 # Model weights and checkpoints (too large for GitHub)
-/reports/models/
+/Code/reports/models/
 *.pt
 *.safetensors
 

@@ -13,6 +13,9 @@ jobs:
   project-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Code
     env:
       OMP_NUM_THREADS: '1'
       MKL_NUM_THREADS: '1'
@@ -34,7 +37,7 @@ jobs:
             if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
               echo 'The comparison base is unavailable.'
             else
-              changed=$(git diff --name-only "$BASE_SHA" HEAD -- data/data_cache/ reports/metrics/ reports/figures/)
+              changed=$(git -C .. diff --name-only "$BASE_SHA" HEAD -- Code/data/data_cache/ Code/reports/metrics/ Code/reports/figures/)
               if [ -n "$changed" ]; then
                 echo 'Review changes to the shared data or result files below.'
                 while IFS= read -r path; do
