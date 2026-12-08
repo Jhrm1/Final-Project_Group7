@@ -65,10 +65,33 @@ class RecurrentArchitectureTests(unittest.TestCase):
         self.assertIn("model_state_dict", loaded)
         self.assertEqual(tuple(model(torch.tensor([[2, 0, 0, 0]])).shape), (1, 2))
 
+    def test_load_checkpoint_accepts_legacy_state_dict_key_with_full_metadata(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "legacy_full.pt"
+            model = RNNClassifier(4, 3, 2, 2, rnn_type="gru").eval()
+            torch.save({
+                "state_dict": model.state_dict(),
+                "vocab": {"<pad>": 0, "<unk>": 1, "star": 2, "galaxy": 3},
+                "classes": ["A", "B"],
+                "model_settings": {
+                    "vocab_size": 4, "embed_dim": 3, "hidden_dim": 2,
+                    "num_labels": 2, "rnn_type": "gru", "pad_idx": 0,
+                    "dropout": 0.3, "num_layers": 1,
+                },
+                "threshold": 0.6,
+                "label_freq": [10, 5],
+                "split_sha256": {"train": "t", "val": "v", "test": "s"},
+                "max_len": 8,
+            }, path)
+            reloaded, ckpt = load_checkpoint(path, device="cpu")
+            x = torch.tensor([[2, 3, 0, 0]])
+            torch.testing.assert_close(model(x), reloaded(x), rtol=0, atol=0)
+            self.assertEqual(ckpt["threshold"], 0.6)
+
 
 class GroupBScriptTests(unittest.TestCase):
     def test_gru_sweep_runs_each_variant_once_and_preserves_selection_provenance(self):
-        sweep = runpy.run_path(str(PROJECT_DIR / "scripts/run_group_b_gru_sweep.py"))
+        sweep = runpy.run_path(str(PROJECT_DIR / "scripts/03c_sweep.py"))
         namespace = sweep["main"].__globals__
         config = {
             "model": "gru", "hidden_dim": 128, "num_layers": 1, "dropout": 0.3,
@@ -101,7 +124,7 @@ class GroupBScriptTests(unittest.TestCase):
                 "verify_baseline": lambda *_: None,
                 "run_variant": fake_run_variant,
             }), patch.object(sys, "argv", [
-                "run_group_b_gru_sweep.py", "--baseline-dir", str(root / "baseline"),
+                "03c_sweep.py", "--baseline-dir", str(root / "baseline"),
                 "--output-dir", str(output_dir), "--allow-cpu",
             ]):
                 sweep["main"]()
@@ -116,7 +139,7 @@ class GroupBScriptTests(unittest.TestCase):
 
     def test_final_comparison_table_has_one_correctly_sized_row_per_model(self):
         evaluator = runpy.run_path(
-            str(PROJECT_DIR / "scripts/run_group_b_final_evaluation.py")
+            str(PROJECT_DIR / "scripts/03d_evaluation.py")
         )
         metrics = {
             key: 0.25 for key in (
@@ -141,8 +164,6 @@ class GroupBScriptTests(unittest.TestCase):
         data_rows = [line for line in lines if line.startswith("| Bi")]
         self.assertEqual(len(data_rows), 3)
         self.assertTrue(all(len(line.split("|")) - 2 == 12 for line in data_rows))
-
-
 class FrozenEvaluationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

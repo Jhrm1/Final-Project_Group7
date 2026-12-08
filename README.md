@@ -314,11 +314,11 @@ The optional Group B scripts run a matched recurrent-model baseline, perform a
 GRU sweep, and evaluate a validation-selected checkpoint on the test split:
 
 ```bash
-bash scripts/run_group_b_baselines.sh reports/group_b_baselines
-python scripts/run_group_b_gru_sweep.py \
+bash scripts/03b_baselines.sh reports/group_b_baselines
+python scripts/03c_sweep.py \
   --baseline-dir reports/group_b_baselines/gru \
   --output-dir reports/group_b_sweep
-python scripts/run_group_b_final_evaluation.py \
+python scripts/03d_evaluation.py \
   --baseline-dir reports/group_b_baselines \
   --selection reports/group_b_sweep/validation_selection.json \
   --group-a-metrics reports/metrics/baseline_metrics.json \

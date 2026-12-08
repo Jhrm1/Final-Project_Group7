@@ -337,7 +337,6 @@ def main():
     saved_classes = json.loads((BEST_DIR / "label_list.json").read_text(encoding="utf-8"))
     if saved_classes != list(mlb.classes_):
         raise ValueError("Saved AstroBERT label order differs from the current dataset.")
-    test_prob = np.load(TEST_PRED_FILE)["test_probs"]
 
     lr, thr = best_run["learning_rate"], best_run["threshold"]
     print(f"\nBest learning rate: {lr:g} (val macro-F1 {best_run['val_macro_f1']:.4f}, threshold {thr:.2f})")

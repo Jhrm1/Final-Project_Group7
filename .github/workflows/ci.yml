@@ -49,7 +49,7 @@ jobs:
       - name: Check script syntax
         run: |
           python -m compileall -q src scripts
-          bash -n scripts/run_group_b_baselines.sh
+          bash -n scripts/03b_baselines.sh
 
       - name: Install CPU test dependencies
         run: |
@@ -62,11 +62,16 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import sys
           from pathlib import Path
 
           from astroconcepts.utils import load_data
 
           cache = Path("data/data_cache")
+          required = [cache / "label_list.json", *(cache / f"{split}.jsonl" for split in ("train", "val", "test"))]
+          if not any(path.exists() for path in required):
+              print("Cached splits are not present; skipping fixed-split checks.")
+              sys.exit(0)
           expected_labels = json.loads((cache / "label_list.json").read_text())
           assert expected_labels and expected_labels == sorted(set(expected_labels))
           seen_bibcodes = set()
@@ -118,8 +123,8 @@ jobs:
 
           for model in lstm gru; do
             python scripts/03_rnn_lstm_gru.py train --model "$model" --hidden-dim 8 \
-              --smoke-batches 1 --output-dir "$smoke_dir/$model"
-            python scripts/03_rnn_lstm_gru.py evaluate \
+              --epochs 1 --smoke-batches 1 --output-dir "$smoke_dir/$model"
+            python scripts/03_rnn_lstm_gru.py evaluate --allow-smoke \
               --checkpoint "$smoke_dir/$model/${model}_model.pt" --output-dir "$smoke_dir/$model-test"
           done
 
@@ -132,10 +137,9 @@ jobs:
           for model in ("lstm", "gru"):
               train_dir = root / model
               test_dir = root / f"{model}-test"
-              config = json.loads((train_dir / "run_config.json").read_text())
               train = json.loads((train_dir / "rnn_metrics.json").read_text())["models"][model]
               test = json.loads((test_dir / "test_metrics.json").read_text())
-              assert config["config"]["model"] == model
+              assert train["config"]["model"] == model
               assert len(train["train_curve"]) == 1
               assert test["test_records"] == 3 and test["threshold"] == train["threshold"]
               assert 0 <= test["metrics"]["macro_f1"] <= 1
