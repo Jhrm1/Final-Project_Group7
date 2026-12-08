@@ -505,7 +505,21 @@ Run the automated test suite from the repository root:
 python -m pytest -q
 ```
 
-The latest recorded local test run for this branch completed with 40 passed and
+Run the end-to-end Streamlit interaction smoke test by itself:
+
+```bash
+python -m pytest -q tests/test_end_to_end_smoke.py
+```
+
+It launches the app with Streamlit `AppTest`, submits a title and abstract,
+checks the suggested concepts and autoencoder interpretation, and requests
+both LIME and SHAP explanation views. Deterministic fake model and explanation
+services replace artifact loading and expensive inference, so this test needs
+no trained checkpoints, CUDA, or network access. It verifies application
+integration, not model quality or a fresh training run. Pipeline stage planning
+and fail-fast behavior are covered separately in `tests/test_pipeline_driver.py`.
+
+The latest local test run for this branch completed with 41 passed and
 2 subtests passed. This verifies the software test suite; it is not a fresh
 full-corpus training run. The Streamlit app also requires local model artifacts
 and has not yet been deployed as a public service.
