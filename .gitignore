@@ -22,3 +22,9 @@ dist/
 # Local environment and operating-system files
 .env
 .DS_Store
+
+# Model weights and checkpoints (too large for GitHub)
+/reports/models/
+*.pt
+*.safetensors
+
