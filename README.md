@@ -23,6 +23,18 @@ and all software, data fixtures, documentation, and tests are in `Code/`.
 │   ├── docs/                       # Technical documentation and QR assets
 │   ├── pyproject.toml              # Python package and test configuration
 │   └── requirements.txt            # Runtime dependencies
+├── olabode-ajayi-individual-project/
+│   ├── Code/                       # Olabode's individual contribution
+│   └── Individual-Final-Project-Report/
+├── hesham-mushtaq-individual-project/
+│   ├── Code/                       # Hesham's individual contribution
+│   └── Individual-Final-Project-Report/
+├── jael-rojas-miquel-individual-project/
+│   ├── Code/                       # Jael's individual contribution
+│   └── Individual-Final-Project-Report/
+├── kaipu-liu-individual-project/
+│   ├── Code/                       # Kaipu's individual contribution
+│   └── Individual-Final-Project-Report/
 └── .github/                        # Repository automation
 ```
 
@@ -30,6 +42,24 @@ The report and presentation folders currently contain instructions only; add
 the final Word/PDF report files to `Final-Group-Project-Report/` and the
 PowerPoint/PDF presentation files to `Final-Group-Presentation/`. The proposal
 folder contains the proposal PDFs already present in the project.
+
+## Individual member deliverables
+
+Each member has a dedicated folder with `Code/` and
+`Individual-Final-Project-Report/` subfolders, following the course
+instructions:
+
+- [Olabode Ajayi](olabode-ajayi-individual-project/)
+- [Hesham Mushtaq](hesham-mushtaq-individual-project/)
+- [Jael Rojas Miquel](jael-rojas-miquel-individual-project/)
+- [Kaipu Liu](kaipu-liu-individual-project/)
+
+The individual folders are scaffolds for personal contributions. Keep the
+shared application in the top-level `Code/`; place only that member's own
+project code in their individual `Code/` folder. Each report folder expects a
+single PDF named `firstname-lastname-final-project.pdf`. No individual code or
+report files were provided, so the folders currently contain upload
+instructions rather than copied code or fabricated reports.
 
 ## Project links and QR codes
 

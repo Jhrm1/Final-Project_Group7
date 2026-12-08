@@ -1,0 +1,6 @@
+# Olabode Ajayi - Individual Code
+
+Place the scripts and other code representing Olabode's individual
+contribution to the final project in this folder. Keep the shared application
+code in the repository's top-level `Code/` folder; do not copy the full shared
+project here.
