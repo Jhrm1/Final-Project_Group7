@@ -19,6 +19,7 @@ VARIANTS = (
 )
 SHARED_SETTINGS = (
     "script_sha256", "utils_sha256", "rnn_sha256", "split_sha256", "label_list_sha256", "classes_sha256",
+    "script_sha256", "utils_sha256", "split_sha256", "label_list_sha256",
     "num_labels_mlb", "python", "numpy", "torch", "sklearn", "cuda_version",
     "device_name", "embed_dim", "max_len", "batch_size", "grad_accum_steps",
     "learning_rate", "weight_decay", "early_stopping_patience",
@@ -72,6 +73,11 @@ def run_variant(run_dir, config, allow_cpu=False):
     ]
     if not allow_cpu:
         command.append("--require-cuda")
+def run_variant(run_dir, config):
+    command = [
+        sys.executable, "-u", str(TRAIN_SCRIPT), "train", "--model", "gru",
+        "--require-cuda", "--output-dir", str(run_dir),
+    ]
     for setting in ("hidden_dim", "num_layers", "dropout", "seed", "epochs"):
         command.extend(("--" + setting.replace("_", "-"), str(config[setting])))
 
@@ -123,6 +129,7 @@ def main():
         config = dict(base_config, **{setting: value})
         run_dir = output_dir / name
         provenance, result = run_variant(run_dir, config, allow_cpu=args.allow_cpu)
+        provenance, result = run_variant(run_dir, config)
         if result["config"] != config:
             raise ValueError(f"Unexpected run configuration for {name}")
         for key in SHARED_SETTINGS:
@@ -136,6 +143,7 @@ def main():
               "test_used_for_selection": False,
               "split_sha256": baseline_provenance["split_sha256"],
               "prediction_rule": baseline_provenance["prediction_rule"]}
+    report = {"selection_metric": "val_macro_f1", "selected": selected, "runs": results}
     summary = output_dir / "validation_selection.json"
     summary.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Selected {selected['name']} at {selected['val_macro_f1']:.6f}. Saved {summary}", flush=True)

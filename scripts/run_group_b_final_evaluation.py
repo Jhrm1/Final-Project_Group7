@@ -45,6 +45,10 @@ def write_table(path, rows):
         ))
         lines.append("| " + name + " | " + " | ".join(
             f"{value:.4f}" if value is not None else "n/a" for value in values) + " |")
+        values.extend(bins[key]["mean_label_f1"] for key in (
+            "Head (>500)", "Torso (50–500)", "Tail (<50)"
+        ))
+        lines.append("| " + name + " | " + " | ".join(f"{value:.4f}" for value in values) + " |")
     lstm = rows["BiLSTM baseline"]["macro_f1"]
     gru = rows["BiGRU baseline"]["macro_f1"]
     selected = rows["BiGRU selected on validation"]["macro_f1"]
@@ -55,6 +59,7 @@ def write_table(path, rows):
         "- Architecture search budget: one BiLSTM configuration and four BiGRU configurations "
         "(one matched baseline and three single-setting variants).",
         "- Group A rows are imported historical references, not rerun results. Counts alone do not prove identical split contents; check the evaluation plan for fingerprint availability.",
+        "- Group A rows are the existing reported references for the shared test split.",
     ))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -82,6 +87,10 @@ def main():
     reference_hashes = reference_data.get("provenance", {}).get("split_sha256")
     if reference_hashes is not None and reference_hashes != split_sha256:
         raise ValueError("Group A split fingerprints differ from the evaluation split.")
+    if (test_count, len(classes)) != (3328, 1864):
+        raise ValueError("Expected the shared test split with 3,328 records and 1,864 labels.")
+    if reference_data["data"]["test_records"] != test_count or reference_data["data"]["num_labels"] != len(classes):
+        raise ValueError("Group A's reported test and label counts differ from the shared split.")
     reference = {
         label: reference_data["models"][key]["metrics"]
         for key, label in REFERENCE_NAMES.items()

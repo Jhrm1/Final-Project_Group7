@@ -107,6 +107,14 @@ The release has not rerun the full experiment suite and makes no new accuracy cl
 | `svd` | Selected normalized SVD coordinate | Small actual-data bundle in `reports/smoke_autoencoder/models/autoencoder/` |
 | `autoencoder_2d` | Reconstruction MSE of the direct 2D model | Same autoencoder bundle |
 | `autoencoder_32d` | Reconstruction MSE of the main model | Same bundle; full default 32D, smoke main is explicitly **8D** |
+The experiments use the fixed, label-stratified SciX UAT splits committed in
+`data/data_cache/`. The shared loader reads the cached JSONL files.
+Set `ASTROCONCEPTS_CACHE` to use a copy of those files elsewhere.
+
+To regenerate splits deliberately from `adsabs/SciX_UAT_keywords`, run
+`python scripts/01_split_data.py`. For comparable experiments, use the committed
+splits, which hold out about 15% for testing and use a validation set drawn from
+the remaining records.
 
 The name `autoencoder_32d` selects the saved **main** model. Its actual dimension is
 read from the bundle and displayed in explanation metadata and HTML. It is 32 for
@@ -221,6 +229,45 @@ python scripts/06_lime_shap.py --model astrobert --split val --indices 0 \
 ```
 
 Explain a saved full-trained classical model:
+## Group B RNN runs
+
+Run from the repository root. Use the committed split files in
+`data/data_cache/`: 16,475 train, 1,899 validation, and 3,328 test records with
+1,864 labels. Set `ASTROCONCEPTS_CACHE` if you staged those same files elsewhere.
+The RNN training command uses the training split to build the vocabulary and
+class weights, then selects checkpoints and thresholds on validation data.
+
+On a CUDA host, verify both models and checkpoint reloads before full training:
+
+```bash
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+python scripts/03_rnn_lstm_gru.py train --model lstm --smoke-batches 2 --require-cuda --output-dir outputs/group-b/smoke-lstm
+python scripts/03_rnn_lstm_gru.py train --model gru --smoke-batches 2 --require-cuda --output-dir outputs/group-b/smoke-gru
+```
+
+For a full run, drop `--smoke-batches 2` and choose a fresh output directory.
+Use `--hidden-dim`, `--num-layers`, `--dropout`, and `--seed` to set the
+architecture and seed. Each run directory includes its configuration and
+fingerprints, validation metrics, learning curve, and checkpoint with vocabulary
+and label order.
+
+For the two matched Issue #7 baselines, use the launcher to run BiLSTM followed by
+BiGRU with hidden size 128, one recurrent layer, post-pooling dropout 0.3, seed
+42, and up to 25 epochs with early stopping. It requires CUDA and writes one log
+per model. Set `GROUP_B_PYTHON` to select the Python executable if needed.
+
+```bash
+bash scripts/run_group_b_baselines.sh outputs/group-b/issue-7-baselines
+```
+
+After selecting the final runs on validation Macro-F1, evaluate a frozen
+checkpoint using a fresh output directory:
+
+```bash
+python scripts/03_rnn_lstm_gru.py evaluate --checkpoint outputs/group-b/gru-baseline/gru_model.pt --output-dir outputs/group-b/test-gru-baseline
+```
+
+## Repository layout
 
 ```bash
 python scripts/06_lime_shap.py --model logistic_regression --split test --indices 6 \
