@@ -1,0 +1,33 @@
+model,case_id,task,target_index,target,method,units,token_index,token,start,end,weight
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,0,Galaxy,0,6,-0.06152123757245631
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,1,evolution,7,16,-0.014078292165701509
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,2,and,17,20,-0.019162351027195473
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,3,star,21,25,0.07539693200057657
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,4,formation,26,35,0.11939883388623918
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,5,in,36,38,0.01254607977062752
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,6,molecular,39,48,0.16273905021788818
+logistic_regression,custom,classification,1034,molecular clouds,lime,probability,7,clouds.,49,56,-0.026499117403817933
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,0,Galaxy ,0,7,-0.04539414067110259
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,1,evolution ,7,17,-0.010668144164607388
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,2,and ,17,21,0.0
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,3,star ,21,26,0.09046948088195343
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,4,formation ,26,36,0.1771835388328726
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,5,in ,36,39,0.0
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,6,molecular ,39,49,0.20091859656524425
+logistic_regression,custom,classification,1034,molecular clouds,shap,probability,7,clouds.,49,56,-0.02848083840219982
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,0,Galaxy,0,6,-0.1317918290221595
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,1,evolution,7,16,-0.013563340482889841
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,2,and,17,20,0.006410557851693925
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,3,star,21,25,0.05841300560087848
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,4,formation,26,35,0.08254752604044219
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,5,in,36,38,0.021586740645374254
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,6,molecular,39,48,0.11489272429167062
+naive_bayes,custom,classification,1034,molecular clouds,lime,probability,7,clouds.,49,56,0.03549648825670166
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,0,Galaxy ,0,7,-0.129731173163043
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,1,evolution ,7,17,-0.03251029581692845
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,2,and ,17,21,0.0
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,3,star ,21,26,0.07225189116282275
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,4,formation ,26,36,0.11627817734503006
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,5,in ,36,39,0.0
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,6,molecular ,39,49,0.17455348180903263
+naive_bayes,custom,classification,1034,molecular clouds,shap,probability,7,clouds.,49,56,0.02711795354035249

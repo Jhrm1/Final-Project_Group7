@@ -1,0 +1,456 @@
+{
+  "provenance": {
+    "script": "05_autoencoder_viz.py",
+    "git_sha": null,
+    "run_at_utc": "2026-12-06T13:43:58.057783+00:00",
+    "python": "3.12.16",
+    "packages": {
+      "numpy": "2.5.5",
+      "scikit-learn": "1.9.1",
+      "torch": "2.15.0",
+      "matplotlib": "3.11.2",
+      "joblib": "1.6.0",
+      "umap-learn": "0.6.0"
+    },
+    "device": "cuda",
+    "cuda_available": true,
+    "run_scope": "full_data_experiment",
+    "classification_benchmark": false,
+    "training_parameters": {
+      "tfidf_features": 10000,
+      "svd_components": 300,
+      "main_latent_dim": 32,
+      "hidden_dims": [
+        1024,
+        256
+      ],
+      "batch_size": 64,
+      "epochs": 60,
+      "patience": 6,
+      "learning_rate": 0.001,
+      "weight_decay": 0.0,
+      "validation_fraction": 0.1,
+      "seed": 42
+    },
+    "threads": 2,
+    "train_file_sha256": "722a443e2dc208fb5107573cd0ab80c8eb09e4d8ca4729f897d0f1bc906bcc1d",
+    "test_file_sha256": "acbcf833847f926c3681febac95a4616fe492f85daf97023e3ced675869d3453",
+    "script_sha256": "fe88d79b746bfc98b5637faecf9f89b84fa19b6e9404f0d821343ca5be03576f",
+    "module_sha256": "776c5a9261a38ee26b0faec04d0b9b5a1e53e1e6f6d9299243fa88803573f71a",
+    "preprocessing": {
+      "requested_svd_components": 300,
+      "actual_svd_components": 300,
+      "actual_tfidf_features": 10000,
+      "svd_explained_variance": 0.3472405161608649,
+      "fit_documents": 14827,
+      "fit_scope": "autoencoder_optimization_partition_only",
+      "normalization": "row L2; SVD components are not whitened"
+    },
+    "projection": {
+      "method": "UMAP",
+      "requested_method": "auto",
+      "fit_scope": "official_training_split_only",
+      "heldout_transform": true,
+      "fallback_reason": null
+    },
+    "partition_policy": "reserve reconstruction validation before TF-IDF/SVD fitting; never fit test"
+  },
+  "data": {
+    "train_records": 16475,
+    "test_records": 3328,
+    "available_train_records": 16475,
+    "available_test_records": 3328,
+    "optimization_records": 14827,
+    "reconstruction_validation_records": 1648,
+    "num_labels": 1864,
+    "unseen_test_labels": []
+  },
+  "models": {
+    "ae_2d": {
+      "latent_dim": 2,
+      "best_epoch": 25,
+      "best_val_mse": 0.00244058451606232,
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.002936320145744907,
+          "val_loss": 0.0026951777427773743
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.002720545071423473,
+          "val_loss": 0.0026311700738677122
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.0026699057780206203,
+          "val_loss": 0.0025945126748128425
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.002635970607501948,
+          "val_loss": 0.0025635634105905746
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.0026068295169187797,
+          "val_loss": 0.0025465146896149057
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.002584306335048675,
+          "val_loss": 0.002539838652931226
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.0025637385223504054,
+          "val_loss": 0.0025136667367034746
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.00254383851583275,
+          "val_loss": 0.002511159152931814
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.002524547713324493,
+          "val_loss": 0.002505171426924542
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.002507964080400474,
+          "val_loss": 0.002490116656278667
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.0024927106855907374,
+          "val_loss": 0.0024815693484094826
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.002476456519867666,
+          "val_loss": 0.0024729846361843705
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.002463347099880599,
+          "val_loss": 0.002471048864129099
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.002446365877925026,
+          "val_loss": 0.0024752077981106285
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.0024335699573096656,
+          "val_loss": 0.0024598423839157935
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.002421110099627628,
+          "val_loss": 0.0024590589291443236
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.00240883468329309,
+          "val_loss": 0.00245741469270179
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.0023986723255242973,
+          "val_loss": 0.0024694140290714875
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.0023888945110004545,
+          "val_loss": 0.0024562225817223488
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.0023790892713759807,
+          "val_loss": 0.0024601550279998953
+        },
+        {
+          "epoch": 21,
+          "train_loss": 0.002370684446909306,
+          "val_loss": 0.002447368276477294
+        },
+        {
+          "epoch": 22,
+          "train_loss": 0.0023628549152741375,
+          "val_loss": 0.0024469123827745615
+        },
+        {
+          "epoch": 23,
+          "train_loss": 0.0023545110643274567,
+          "val_loss": 0.002452460278133021
+        },
+        {
+          "epoch": 24,
+          "train_loss": 0.002348814090663483,
+          "val_loss": 0.002445894919643269
+        },
+        {
+          "epoch": 25,
+          "train_loss": 0.002339971596061673,
+          "val_loss": 0.00244058451606232
+        },
+        {
+          "epoch": 26,
+          "train_loss": 0.0023333132383986776,
+          "val_loss": 0.0024488876139727033
+        },
+        {
+          "epoch": 27,
+          "train_loss": 0.002326690246151131,
+          "val_loss": 0.0024461958385569955
+        },
+        {
+          "epoch": 28,
+          "train_loss": 0.00232349202400417,
+          "val_loss": 0.0024535179124620644
+        },
+        {
+          "epoch": 29,
+          "train_loss": 0.002318142365037751,
+          "val_loss": 0.002448994221021105
+        },
+        {
+          "epoch": 30,
+          "train_loss": 0.0023132941850562885,
+          "val_loss": 0.002457034505126112
+        },
+        {
+          "epoch": 31,
+          "train_loss": 0.0023083846022777495,
+          "val_loss": 0.0024440934908693856
+        }
+      ],
+      "heldout_test": {
+        "mean_mse": 0.0024401757400482893,
+        "median_mse": 0.0024580038152635098,
+        "p95_mse": 0.0034953728318214417,
+        "n_documents": 3328
+      },
+      "reconstruction_validation": {
+        "mean_mse": 0.0024405845906585455,
+        "median_mse": 0.0024754167534410954,
+        "p95_mse": 0.0034160874783992767,
+        "n_documents": 1648
+      }
+    },
+    "ae_32d_umap": {
+      "latent_dim": 32,
+      "best_epoch": 19,
+      "best_val_mse": 0.000946942380588791,
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.002472004595249007,
+          "val_loss": 0.0018072239331250052
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.001676137440007474,
+          "val_loss": 0.0014419062797757752
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.0013970063235321157,
+          "val_loss": 0.001279004076405347
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.0012356578666067833,
+          "val_loss": 0.0011814789918875232
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.0011287820094415856,
+          "val_loss": 0.0011242393967107807
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.0010507327935805942,
+          "val_loss": 0.001072724435695456
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.0009888206682154882,
+          "val_loss": 0.00104019108897491
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.000938345619126429,
+          "val_loss": 0.0010198924195437321
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.000896011081701105,
+          "val_loss": 0.0010022973066458063
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.0008596527355313168,
+          "val_loss": 0.0009835214253505963
+        },
+        {
+          "epoch": 11,
+          "train_loss": 0.0008298583549620156,
+          "val_loss": 0.000977191649653126
+        },
+        {
+          "epoch": 12,
+          "train_loss": 0.0008023730478003077,
+          "val_loss": 0.0009626580715333156
+        },
+        {
+          "epoch": 13,
+          "train_loss": 0.0007810334305495283,
+          "val_loss": 0.0009658007037111567
+        },
+        {
+          "epoch": 14,
+          "train_loss": 0.0007598127431624767,
+          "val_loss": 0.0009555638325852749
+        },
+        {
+          "epoch": 15,
+          "train_loss": 0.0007409796407022594,
+          "val_loss": 0.0009580581568778285
+        },
+        {
+          "epoch": 16,
+          "train_loss": 0.0007252041761330113,
+          "val_loss": 0.0009502271626560578
+        },
+        {
+          "epoch": 17,
+          "train_loss": 0.0007091213441553746,
+          "val_loss": 0.0009547733409031864
+        },
+        {
+          "epoch": 18,
+          "train_loss": 0.0006941823274108033,
+          "val_loss": 0.0009517098123714039
+        },
+        {
+          "epoch": 19,
+          "train_loss": 0.0006828891573926816,
+          "val_loss": 0.000946942380588791
+        },
+        {
+          "epoch": 20,
+          "train_loss": 0.0006720693462491292,
+          "val_loss": 0.0009522968948393771
+        },
+        {
+          "epoch": 21,
+          "train_loss": 0.0006623502994195084,
+          "val_loss": 0.0009478813560580094
+        },
+        {
+          "epoch": 22,
+          "train_loss": 0.0006504678777430965,
+          "val_loss": 0.0009526957184736373
+        },
+        {
+          "epoch": 23,
+          "train_loss": 0.0006429028167314775,
+          "val_loss": 0.0009582784892629507
+        },
+        {
+          "epoch": 24,
+          "train_loss": 0.0006329118835076741,
+          "val_loss": 0.0009581768196935142
+        },
+        {
+          "epoch": 25,
+          "train_loss": 0.0006280880199090539,
+          "val_loss": 0.0009631392284911306
+        }
+      ],
+      "heldout_test": {
+        "mean_mse": 0.0009482554742135108,
+        "median_mse": 0.0008939440594986081,
+        "p95_mse": 0.0016594044864177704,
+        "n_documents": 3328
+      },
+      "reconstruction_validation": {
+        "mean_mse": 0.0009469423093833029,
+        "median_mse": 0.0008998282719403505,
+        "p95_mse": 0.001638994668610394,
+        "n_documents": 1648
+      },
+      "projection_method": "UMAP",
+      "legacy_key_note": "Historical key; read latent_dim/projection_method for actual configuration"
+    }
+  },
+  "dominant_label_top_k": [
+    "galaxy evolution",
+    "interstellar medium",
+    "active galactic nuclei",
+    "exoplanets",
+    "neutron stars",
+    "solar wind",
+    "star formation",
+    "protoplanetary disks",
+    "exoplanet atmospheres",
+    "solar flares",
+    "high energy astrophysics",
+    "astronomy data analysis",
+    "gamma-ray bursts",
+    "supermassive black holes",
+    "spectroscopy"
+  ],
+  "plot_counts": {
+    "14a": {
+      "other": 1955,
+      "galaxy evolution": 172,
+      "interstellar medium": 137,
+      "active galactic nuclei": 152,
+      "exoplanets": 120,
+      "neutron stars": 107,
+      "solar wind": 112,
+      "star formation": 94,
+      "protoplanetary disks": 82,
+      "exoplanet atmospheres": 75,
+      "solar flares": 63,
+      "high energy astrophysics": 57,
+      "astronomy data analysis": 58,
+      "gamma-ray bursts": 56,
+      "supermassive black holes": 45,
+      "spectroscopy": 43
+    },
+    "14b": {
+      "other": 1955,
+      "galaxy evolution": 172,
+      "interstellar medium": 137,
+      "active galactic nuclei": 152,
+      "exoplanets": 120,
+      "neutron stars": 107,
+      "solar wind": 112,
+      "star formation": 94,
+      "protoplanetary disks": 82,
+      "exoplanet atmospheres": 75,
+      "solar flares": 63,
+      "high energy astrophysics": 57,
+      "astronomy data analysis": 58,
+      "gamma-ray bursts": 56,
+      "supermassive black holes": 45,
+      "spectroscopy": 43
+    }
+  },
+  "figures": {
+    "14a": "figures/14a_ae_latent_2d.png",
+    "14b": "figures/14b_ae_latent_32d_umap.png",
+    "14c": "figures/14c_ae_recon_curve.png"
+  },
+  "artifacts": {
+    "reusable_bundle": "models/autoencoder",
+    "reconstruction_scores": "metrics/autoencoder_reconstruction_scores.csv",
+    "normalized_svd_component_errors": "metrics/autoencoder_reconstruction_feature_error.csv"
+  },
+  "interpretation": "Reconstruction error measures representation compression; it is not classifier F1, a concept-prediction explanation, scientific correctness, or document quality."
+}

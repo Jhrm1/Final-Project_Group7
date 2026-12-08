@@ -40,6 +40,11 @@ def write_table(path, rows):
     for name, metrics in rows.items():
         bins = metrics["frequency_bins"]
         values = [metrics[key] for key in keys]
+        values.extend(bins[key].get("mean_label_f1") for key in (
+            "Head (>500)", "Torso (50–500)", "Tail (<50)"
+        ))
+        lines.append("| " + name + " | " + " | ".join(
+            f"{value:.4f}" if value is not None else "n/a" for value in values) + " |")
         values.extend(bins[key]["mean_label_f1"] for key in (
             "Head (>500)", "Torso (50–500)", "Tail (<50)"
         ))
@@ -53,6 +58,7 @@ def write_table(path, rows):
         f"- Validation-selected BiGRU minus matched BiGRU: {100 * (selected - gru):+.2f} percentage points Macro-F1.",
         "- Architecture search budget: one BiLSTM configuration and four BiGRU configurations "
         "(one matched baseline and three single-setting variants).",
+        "- Group A rows are imported historical references, not rerun results. Counts alone do not prove identical split contents; check the evaluation plan for fingerprint availability.",
         "- Group A rows are the existing reported references for the shared test split.",
     ))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -64,6 +70,8 @@ def main():
     parser.add_argument("--selection", type=Path, required=True)
     parser.add_argument("--group-a-metrics", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--allow-noncanonical-data", action="store_true",
+                        help="Allow another dataset size for explicit integration tests; outputs are labelled accordingly")
     args = parser.parse_args()
 
     trainer = runpy.run_path(str(TRAINER))
@@ -72,6 +80,13 @@ def main():
     classes = [str(label) for label in test_binarizer.classes_]
     test_count = len(test_labels)
     reference_data = read_json(args.group_a_metrics)
+    if not args.allow_noncanonical_data and (test_count, len(classes)) != (3328, 1864):
+        raise ValueError("Expected the shared test split with 3,328 records and 1,864 labels.")
+    if reference_data["data"]["test_records"] != test_count or reference_data["data"]["num_labels"] != len(classes):
+        raise ValueError("Group A's reported test and label counts differ from the shared split.")
+    reference_hashes = reference_data.get("provenance", {}).get("split_sha256")
+    if reference_hashes is not None and reference_hashes != split_sha256:
+        raise ValueError("Group A split fingerprints differ from the evaluation split.")
     if (test_count, len(classes)) != (3328, 1864):
         raise ValueError("Expected the shared test split with 3,328 records and 1,864 labels.")
     if reference_data["data"]["test_records"] != test_count or reference_data["data"]["num_labels"] != len(classes):
@@ -86,6 +101,8 @@ def main():
     label_freq = None
     for name, rnn_type, checkpoint_path, selection in sources(args.baseline_dir, args.selection):
         model, checkpoint = trainer["load_checkpoint"](checkpoint_path)
+        if checkpoint.get("is_smoke_run", False):
+            raise ValueError(f"Smoke checkpoints cannot be used for final Group B comparisons: {name}.")
         if checkpoint["split_sha256"] != split_sha256 or checkpoint["classes"] != classes:
             raise ValueError(f"Split fingerprint or label order mismatch for {name}.")
         if checkpoint["model_settings"]["rnn_type"] != rnn_type:
@@ -97,6 +114,10 @@ def main():
             raise ValueError(f"Checkpoint model settings mismatch for {name}.")
         if record["threshold"] != checkpoint["threshold"]:
             raise ValueError(f"Checkpoint threshold mismatch for {name}.")
+        if (record["config"], record["best_epoch"], record["val_macro_f1_at_best_threshold"]) != (
+            checkpoint["config"], checkpoint["best_epoch"], checkpoint["val_macro_f1"]
+        ):
+            raise ValueError(f"Checkpoint and frozen validation record disagree for {name}.")
         if selection and (
             selection["threshold"], selection["best_epoch"], selection["config"],
             selection["val_macro_f1"],
@@ -129,6 +150,9 @@ def main():
         "prediction_rule": "Score >= checkpoint threshold, with top-1 fallback for empty predictions.",
         "models": frozen,
         "group_a_metrics_sha256": trainer["_sha256_of_file"](args.group_a_metrics),
+        "group_a_split_fingerprints_verified": reference_hashes is not None,
+        "group_a_source": "Historical reported metrics; not rerun by this evaluation.",
+        "noncanonical_data": args.allow_noncanonical_data,
     })
 
     evaluated = {}

@@ -18,6 +18,7 @@ VARIANTS = (
     ("gru-dropout-05", "dropout", 0.5),
 )
 SHARED_SETTINGS = (
+    "script_sha256", "utils_sha256", "rnn_sha256", "split_sha256", "label_list_sha256", "classes_sha256",
     "script_sha256", "utils_sha256", "split_sha256", "label_list_sha256",
     "num_labels_mlb", "python", "numpy", "torch", "sklearn", "cuda_version",
     "device_name", "embed_dim", "max_len", "batch_size", "grad_accum_steps",
@@ -56,6 +57,7 @@ def verify_baseline(provenance, config):
     current = {
         "script_sha256": sha256(TRAIN_SCRIPT),
         "utils_sha256": sha256(PROJECT_DIR / "src" / "astroconcepts" / "utils.py"),
+        "rnn_sha256": sha256(PROJECT_DIR / "src" / "astroconcepts" / "rnn.py"),
         "label_list_sha256": sha256(cache / "label_list.json"),
         "split_sha256": {part: sha256(cache / f"{part}.jsonl") for part in ("train", "val", "test")},
     }
@@ -64,6 +66,13 @@ def verify_baseline(provenance, config):
             raise ValueError(f"Baseline and current training inputs differ: {key}")
 
 
+def run_variant(run_dir, config, allow_cpu=False):
+    command = [
+        sys.executable, "-u", str(TRAIN_SCRIPT), "train", "--model", "gru",
+        "--output-dir", str(run_dir),
+    ]
+    if not allow_cpu:
+        command.append("--require-cuda")
 def run_variant(run_dir, config):
     command = [
         sys.executable, "-u", str(TRAIN_SCRIPT), "train", "--model", "gru",
@@ -102,12 +111,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--allow-cpu", action="store_true",
+                        help="Explicitly allow CPU training; CUDA remains the default requirement")
     args = parser.parse_args()
     baseline_dir = args.baseline_dir.resolve()
     output_dir = args.output_dir.resolve()
     baseline_provenance, baseline = read_result(baseline_dir)
     base_config = baseline["config"]
     verify_baseline(baseline_provenance, base_config)
+    if not args.allow_cpu and not baseline_provenance["cuda_available"]:
+        raise ValueError("The default Group B protocol requires a CUDA baseline; use --allow-cpu only deliberately.")
     output_dir.mkdir(parents=True, exist_ok=False)
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
@@ -115,6 +128,7 @@ def main():
     for name, setting, value in VARIANTS:
         config = dict(base_config, **{setting: value})
         run_dir = output_dir / name
+        provenance, result = run_variant(run_dir, config, allow_cpu=args.allow_cpu)
         provenance, result = run_variant(run_dir, config)
         if result["config"] != config:
             raise ValueError(f"Unexpected run configuration for {name}")
@@ -125,6 +139,10 @@ def main():
         print(f"Completed {name}: validation Macro-F1 {results[-1]['val_macro_f1']:.6f}", flush=True)
 
     selected = max(results, key=lambda row: row["val_macro_f1"])
+    report = {"selection_metric": "val_macro_f1", "selected": selected, "runs": results,
+              "test_used_for_selection": False,
+              "split_sha256": baseline_provenance["split_sha256"],
+              "prediction_rule": baseline_provenance["prediction_rule"]}
     report = {"selection_metric": "val_macro_f1", "selected": selected, "runs": results}
     summary = output_dir / "validation_selection.json"
     summary.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")

@@ -234,6 +234,7 @@ def plot_train_curve(history, lr, out_path):
     plt.close(fig)
 
 
+def save_best_model(model, tokenizer, label_list, threshold):
 def save_best_model(model, tokenizer, label_list):
     """Save everything 06_lime_shap.py needs to rebuild the model.
 
@@ -250,6 +251,14 @@ def save_best_model(model, tokenizer, label_list):
                BEST_DIR / "classifier_head.pt")
     with open(BEST_DIR / "label_list.json", "w") as f:
         json.dump(label_list, f, indent=2)
+    with open(BEST_DIR / "inference_config.json", "w", encoding="utf-8") as f:
+        json.dump({"schema_version": 1, "model_name": MODEL_NAME,
+                   "threshold": float(threshold), "max_length": MAX_LEN,
+                   "prediction_rule": "independent sigmoid; score >= threshold; top-1 fallback",
+                   "pooling": "last_hidden_state[:,0,:]",
+                   "classification_head_file": "classifier_head.pt",
+                   "label_names_file": "label_list.json",
+                   "scope": "fine-tuned classifier selected on validation"}, f, indent=2)
 
 
 def to_json(metrics):
@@ -307,6 +316,7 @@ def main():
         # model and score it on test right away. We choose only by validation;
         # test is never used to pick anything.
         if all(run["val_macro_f1"] > r["val_macro_f1"] for r in sweep):
+            save_best_model(model, tokenizer, list(mlb.classes_), run["threshold"])
             save_best_model(model, tokenizer, list(mlb.classes_))
             test_prob = predict(model, test_loader)
             np.savez_compressed(TEST_PRED_FILE, test_probs=test_prob.astype(np.float32),
@@ -320,6 +330,15 @@ def main():
         torch.cuda.empty_cache()
 
     best_run = max(sweep, key=lambda r: r["val_macro_f1"])
+    with np.load(TEST_PRED_FILE, allow_pickle=False) as saved:
+        test_prob = saved["test_probs"]
+        if not np.array_equal(saved["test_labels"], test_labels):
+            raise ValueError("Cached AstroBERT test labels differ from the current split. Start a new experiment with consistent artifacts.")
+        if test_prob.shape != test_labels.shape:
+            raise ValueError("Cached AstroBERT predictions have an incompatible shape.")
+    saved_classes = json.loads((BEST_DIR / "label_list.json").read_text(encoding="utf-8"))
+    if saved_classes != list(mlb.classes_):
+        raise ValueError("Saved AstroBERT label order differs from the current dataset.")
     test_prob = np.load(TEST_PRED_FILE)["test_probs"]
 
     lr, thr = best_run["learning_rate"], best_run["threshold"]

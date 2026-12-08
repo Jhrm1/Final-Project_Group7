@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "purpose": "Software integration validation only; not a scientific model benchmark.",
+  "date": "2026-12-06",
+  "status": "passed",
+  "environment": {
+    "python": "3.12.16",
+    "torch": "2.5.1+cpu",
+    "numpy": "2.3.5",
+    "scikit_learn": "1.8.0",
+    "cuda_available": false,
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "synthetic_fixture": {
+    "retained_cache": "examples/smoke_data",
+    "train_records": 4,
+    "val_records": 2,
+    "test_records": 2,
+    "classes": [
+      "A",
+      "B"
+    ],
+    "split_overlap": true,
+    "overlap_note": "Validation and test rows intentionally repeat training rows. This fixture validates software interfaces only.",
+    "split_sha256": {
+      "train": "4d57f9543cd82c51ce1ee87c506b7cb67d33e02013afb88e4f1386444e385085",
+      "val": "7a2d4e9a6daf6e547d8ac1b98cf7367aea3aafed6ec7dfcf3cd5fc06132e73c8",
+      "test": "657e9940121b3384b3c0b60fb98943b3a3a4a3c991324b97638f265eaa8d30f8"
+    }
+  },
+  "integration": {
+    "working_directory": "/workspace/scratch/309ebef2440b/AstroConcepts_NLP_Explainability",
+    "original_temporary_directory": "/tmp/astro_group_b_contract_cqo6h75u",
+    "environment_overrides": {
+      "ASTROCONCEPTS_CACHE": "/tmp/astro_group_b_contract_cqo6h75u/cache",
+      "GROUP_B_PYTHON": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "PYTHONPATH": "/workspace/scratch/309ebef2440b/deps:/workspace/scratch/309ebef2440b/AstroConcepts_NLP_Explainability/src"
+    },
+    "settings": {
+      "embed_dim": 200,
+      "hidden_dim": 128,
+      "num_layers": 1,
+      "dropout": 0.3,
+      "max_len": 256,
+      "batch_size": 32,
+      "grad_accum_steps": 1,
+      "seed": 42,
+      "max_epochs": 25,
+      "early_stopping_patience": 3,
+      "learning_rate": 0.001,
+      "weight_decay": 0
+    },
+    "commands": [
+      {
+        "command": "bash scripts/run_group_b_baselines.sh --allow-cpu /tmp/astro_group_b_contract_cqo6h75u/baselines",
+        "exit_code": 0,
+        "outcome": "Both matched baselines saved complete checkpoints and validation-only reports."
+      },
+      {
+        "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python scripts/run_group_b_gru_sweep.py --baseline-dir /tmp/astro_group_b_contract_cqo6h75u/baselines/gru --output-dir /tmp/astro_group_b_contract_cqo6h75u/sweep --allow-cpu",
+        "exit_code": 0,
+        "outcome": "Three variants completed; the four candidate rows were verified and selected by validation only."
+      },
+      {
+        "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python scripts/run_group_b_final_evaluation.py --baseline-dir /tmp/astro_group_b_contract_cqo6h75u/baselines --selection /tmp/astro_group_b_contract_cqo6h75u/sweep/validation_selection.json --group-a-metrics /tmp/astro_group_b_contract_cqo6h75u/synthetic_group_a.json --output-dir /tmp/astro_group_b_contract_cqo6h75u/final --allow-noncanonical-data",
+        "exit_code": 0,
+        "outcome": "Frozen checkpoint evaluation, fingerprint checks, evaluation plan and five-row comparison JSON/Markdown completed."
+      }
+    ],
+    "gru_variants": [
+      {
+        "hidden_dim": 256
+      },
+      {
+        "num_layers": 2
+      },
+      {
+        "dropout": 0.5
+      }
+    ],
+    "group_a_reference": "Derived from fixed synthetic scores solely as an interface fixture; not an actual Group A training result.",
+    "assertions_passed": [
+      "Evaluation plan marks noncanonical data.",
+      "Selection explicitly records test_used_for_selection=false.",
+      "Validation selection contains four GRU candidates.",
+      "Final comparison contains the two reference fixtures and three recurrent rows."
+    ],
+    "outputs_generated": [
+      "baselines/{lstm,gru}/*_model.pt",
+      "baselines/{lstm,gru}/rnn_metrics.json",
+      "baselines/{lstm,gru}/*_train_curve.png",
+      "sweep/{gru-hidden-256,gru-layers-2,gru-dropout-05}/*_model.pt",
+      "sweep/validation_selection.json",
+      "final/evaluation_plan.json",
+      "final/test_comparison.json",
+      "final/test_comparison.md",
+      "final/*/test_metrics.json",
+      "final/*/*_predictions_test.npz",
+      "final/*/*_per_label_f1.npz"
+    ],
+    "artifact_retention": "The integration used TemporaryDirectory; its output models and reports were removed after successful assertions. No trained checkpoint from this run was retained.",
+    "source_version_note": "The runner test used default gradient accumulation of one. The subsequent configurable accumulation support and scope metadata were checked by focused unit tests and CLI help; the full final package suite is recorded separately."
+  },
+  "retained_smoke_models": {
+    "purpose": "Separately trained tiny artifacts for actual PyTorch inference and LIME/SHAP integration; not model-performance results.",
+    "settings": {
+      "epochs": 1,
+      "smoke_batches": 1,
+      "embed_dim": 8,
+      "hidden_dim": 8,
+      "max_len": 12,
+      "batch_size": 4,
+      "num_layers": 1,
+      "dropout": 0.3,
+      "seed": 42,
+      "device": "cpu",
+      "is_smoke_run": true,
+      "scope": "smoke_nonbenchmark"
+    },
+    "commands": [
+      "python scripts/03_rnn_lstm_gru.py train --model lstm --cache-dir examples/smoke_data --epochs 1 --smoke-batches 1 --embed-dim 8 --hidden-dim 8 --max-len 12 --batch-size 4 --output-dir examples/smoke_models/lstm",
+      "python scripts/03_rnn_lstm_gru.py train --model gru --cache-dir examples/smoke_data --epochs 1 --smoke-batches 1 --embed-dim 8 --hidden-dim 8 --max-len 12 --batch-size 4 --output-dir examples/smoke_models/gru"
+    ],
+    "command_exit_codes": [0, 0],
+    "artifacts": [
+      {
+        "checkpoint": "examples/smoke_models/lstm/lstm_model.pt",
+        "sha256": "1a3fdae9d28f9f8825a943735271b466b9bf28eb83b2853503e1453e9eb5c176",
+        "size_bytes": 11279,
+        "training_report": "examples/smoke_models/lstm/rnn_metrics.json"
+      },
+      {
+        "checkpoint": "examples/smoke_models/gru/gru_model.pt",
+        "sha256": "e6f0a98d8d2b44446957568246f74f1fe733b349261173ce70e1a00981267a72",
+        "size_bytes": 9984,
+        "training_report": "examples/smoke_models/gru/rnn_metrics.json"
+      }
+    ],
+    "adapter_consistency": {
+      "lstm": "passed",
+      "gru": "passed",
+      "check": "RNNPredictor scores exactly match safe-loaded RNNClassifier sigmoid scores for the same encoded input; stored classes, max_len and smoke flags verified."
+    },
+    "split_sha256": {
+      "train": "4d57f9543cd82c51ce1ee87c506b7cb67d33e02013afb88e4f1386444e385085",
+      "val": "7a2d4e9a6daf6e547d8ac1b98cf7367aea3aafed6ec7dfcf3cd5fc06132e73c8",
+      "test": "657e9940121b3384b3c0b60fb98943b3a3a4a3c991324b97638f265eaa8d30f8"
+    }
+  },
+  "unit_tests": {
+    "command": "PYTHONPATH=/workspace/scratch/309ebef2440b/deps:/workspace/scratch/309ebef2440b/AstroConcepts_NLP_Explainability/src OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m unittest discover -s tests -p 'test_rnn*.py' -v",
+    "passed": 5,
+    "failed": 0,
+    "elapsed_seconds": 2.692,
+    "tests": [
+      {
+        "name": "test_required_cuda_cannot_silently_fall_back_to_cpu",
+        "status": "passed"
+      },
+      {
+        "name": "test_training_freezes_portable_checkpoint_without_reading_test_labels",
+        "status": "passed",
+        "checks": [
+          "train/validation only",
+          "safe checkpoint round-trip",
+          "incomplete accumulation window",
+          "stored maximum length and threshold",
+          "explicit smoke evaluation guard",
+          "changed split fingerprint rejection"
+        ]
+      },
+      {
+        "name": "test_validation_uses_the_deployed_top_one_fallback",
+        "status": "passed"
+      },
+      {
+        "name": "test_original_masked_mean_architecture_and_layer_variants",
+        "status": "passed"
+      },
+      {
+        "name": "test_vocabulary_keeps_reserved_ids_and_rejects_bare_state_dict",
+        "status": "passed"
+      }
+    ]
+  },
+  "static_checks": {
+    "bash_syntax": "passed",
+    "python_compilation": "passed",
+    "train_cli_help": "passed"
+  },
+  "limits": [
+    "No full-corpus recurrent retraining was performed.",
+    "No CUDA training was available; CUDA-required refusal was tested.",
+    "Synthetic fixture outcomes must not be reported as project model performance."
+  ]
+}
