@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import html
+import inspect
 import json
 import math
 import os
@@ -15,20 +16,171 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import streamlit as st
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+COMPARISON_METRICS = (
+    "accuracy", "micro_precision", "micro_recall", "micro_f1", "macro_f1",
+    "precision@1", "recall@1", "precision@3", "recall@3",
+    "precision@5", "recall@5",
+)
+HISTORICAL_ASTROBERT_METRICS = {
+    "accuracy": 0.0,
+    "micro_precision": 0.0,
+    "micro_recall": 0.0,
+    "micro_f1": 0.0,
+    "macro_f1": 0.0,
+    "precision@1": 0.0498,
+    "recall@1": 0.0110,
+    "precision@3": 0.0512,
+    "recall@3": 0.0368,
+    "precision@5": 0.0493,
+    "recall@5": 0.0606,
+}
+
+
+def load_model_comparison(path: Path) -> pd.DataFrame:
+    """Load current baseline scores alongside Jael's historical AstroBERT scores."""
+    with path.open(encoding="utf-8") as file:
+        data = json.load(file)
+    if not isinstance(data, dict) or not isinstance(data.get("models"), dict):
+        raise ValueError("Expected a JSON object containing a 'models' object.")
+
+    baseline_metrics = []
+    for model_name in ("naive_bayes", "logistic_regression"):
+        model = data["models"].get(model_name, {})
+        if not isinstance(model, dict) or not isinstance(model.get("metrics", {}), dict):
+            raise ValueError(f"Expected '{model_name}' and its 'metrics' to be objects.")
+        baseline_metrics.append(model.get("metrics", {}))
+
+    rows = []
+    for metric in COMPARISON_METRICS:
+        values = []
+        for metrics in (*baseline_metrics, HISTORICAL_ASTROBERT_METRICS):
+            if metric not in metrics:
+                values.append("N/A")
+                continue
+            value = metrics[metric]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"Metric '{metric}' must be a finite number.")
+            values.append(f"{value:.4f}")
+        rows.append({
+            "Metric": metric,
+            "Naive Bayes": values[0],
+            "Logistic Regression": values[1],
+            "astroBERT (Fine-tuned)": values[2],
+        })
+    return pd.DataFrame(rows)
+
+
+def _comparison_chart_data(comparison: pd.DataFrame) -> pd.DataFrame:
+    data = comparison.melt(id_vars="Metric", var_name="Model", value_name="Score")
+    data = data.loc[data["Score"] != "N/A"].copy()
+    data["Score"] = pd.to_numeric(data["Score"], errors="raise")
+    return data
+
+
+def _render_model_comparison() -> None:
+    st.header("Model comparison")
+    st.caption(
+        "Baseline scores come from reports/metrics/baseline_metrics.json and are "
+        "rounded to four decimal places; missing metrics are shown as N/A."
+    )
+    st.warning(
+        "The AstroBERT column contains historical values manually transcribed in "
+        "Jael's comparison script, not the current bert_metrics.json results. "
+        "Runs or data splits may differ, so the columns may not be directly comparable."
+    )
+    path = PROJECT_ROOT / "reports" / "metrics" / "baseline_metrics.json"
+    try:
+        comparison = load_model_comparison(path)
+    except (OSError, UnicodeError, ValueError) as error:
+        st.error(f"Could not load baseline metrics from {path}: {error}")
+        return
+    table_options = {}
+    if "alt" in inspect.signature(st.dataframe).parameters:
+        table_options["alt"] = (
+            "Eleven evaluation metrics for Naive Bayes and logistic regression "
+            "alongside historical AstroBERT scores."
+        )
+    st.dataframe(comparison, hide_index=True, **table_options)
+
+    st.subheader("Metric comparison")
+    st.caption(
+        "Bars show the rounded table values. Missing scores are omitted; "
+        "zero scores remain in the table. AstroBERT scores are historical."
+    )
+    chart_options = {}
+    if "alt" in inspect.signature(st.vega_lite_chart).parameters:
+        chart_options["alt"] = (
+            "Model scores by metric, comparing current baselines with historical AstroBERT."
+        )
+    chart_data = _comparison_chart_data(comparison)
+    score_domain = [
+        float(min(0.0, chart_data["Score"].min())),
+        float(max(1.0, chart_data["Score"].max())),
+    ]
+    st.vega_lite_chart(
+        chart_data,
+        {
+            "mark": "bar",
+            "height": 500,
+            "encoding": {
+                "y": {"field": "Metric", "type": "nominal", "sort": list(COMPARISON_METRICS)},
+                "yOffset": {"field": "Model", "type": "nominal"},
+                "x": {
+                    "field": "Score", "type": "quantitative", "title": "Score",
+                    "stack": None, "scale": {"domain": score_domain},
+                },
+                "color": {"field": "Model", "type": "nominal"},
+                "tooltip": [
+                    {"field": "Metric", "type": "nominal"},
+                    {"field": "Model", "type": "nominal"},
+                    {"field": "Score", "type": "quantitative", "format": ".4f"},
+                ],
+            },
+        },
+        **chart_options,
+    )
+    st.subheader("LIME, SHAP and bias")
+    st.markdown(
+        "**LIME** tests small changes to a paper's text to show which words "
+        "influence a prediction. **SHAP** estimates each word's contribution by "
+        "comparing masked versions of the text."
+    )
+    st.markdown(
+        "Neither changes the model or adds bias to its predictions, but their "
+        "explanations are approximate and depend on how words are masked. "
+        "The comparison above measures performance, not bias or fairness. "
+        "To assess bias, compare errors across relevant groups of papers using "
+        "the same test data."
+    )
+    explanation = st.session_state.get("paper_explanation")
+    if (
+        st.session_state.get("paper_analysis")
+        and explanation
+        and explanation["concept"] == st.session_state.get("selected_explanation_concept")
+    ):
+        _render_explanation(explanation["concept"], explanation["target"]["methods"])
+    else:
+        st.info(
+            "To see your paper's graphs, analyze a paper in the Paper assistant tab, "
+            "choose a concept, and select Explain with LIME and SHAP."
+        )
+
 
 def combine_paper_text(title: str, abstract: str) -> str:
     """Match the title-then-abstract text format used when preparing the corpus."""
     if not isinstance(title, str) or not isinstance(abstract, str):
         raise TypeError("Title and abstract must be strings.")
-    if not title.strip() or not abstract.strip():
-        raise ValueError("Enter both a paper title and an abstract.")
-    return f"{title.strip()} {abstract.strip()}"
+    parts = [part.strip() for part in (title, abstract) if part.strip()]
+    if not parts:
+        raise ValueError("Enter a paper title or an abstract.")
+    return " ".join(parts)
 
 
 def ranked_predictions(
@@ -47,6 +199,32 @@ def ranked_predictions(
         selected = np.asarray([int(np.argmax(values))])
     selected = sorted(selected.tolist(), key=lambda index: (-values[index], index))
     return [str(label_names[index]) for index in selected]
+
+
+def prediction_detail_rows(
+    text: str,
+    concepts: Sequence[str],
+    scores: dict[str, float],
+    limit: int = 5,
+) -> list[dict[str, Any]]:
+    """Describe the highest-ranked predictions using simulated keyword overlap."""
+    ignored_words = {"and", "or", "of", "in", "the", "a", "to", "for", "with", "on", "by", "at"}
+    text_lower = text.lower()
+    rows = []
+    for rank, concept in enumerate(concepts[:limit], start=1):
+        keywords = [word.strip("(),.-/") for word in concept.lower().split()]
+        matches = [
+            word for word in keywords
+            if len(word) > 2 and word not in ignored_words and word in text_lower
+        ]
+        rows.append({
+            "Rank": rank,
+            "UAT Concept": concept,
+            "Score": scores[concept],
+            "Source": "AstroBERT",
+            "Evidence (keyword overlap)": ", ".join(matches) if matches else "No keyword overlap",
+        })
+    return rows
 
 
 def reconstruction_interpretation(
@@ -163,6 +341,12 @@ def _analyze_paper(
     text = combine_paper_text(title, abstract)
     scores = predictor.predict_scores([text])[0]
     concepts = ranked_predictions(scores, predictor.label_names, predictor.threshold)
+    selected = set(concepts)
+    selected_scores = {
+        name: float(score)
+        for name, score in zip(predictor.label_names, scores)
+        if name in selected
+    }
     autoencoder_outputs = autoencoder.transform_texts([text])
     projection = np.asarray(autoencoder_outputs["projection_2d"], dtype=float)
     reconstruction = float(autoencoder_outputs["reconstruction_mse_main"][0])
@@ -180,8 +364,12 @@ def _analyze_paper(
     description = predictor.describe_input(text)
     return {
         "title": title.strip(),
+        "partial_input": not title.strip() or not abstract.strip(),
         "text": text,
         "concepts": concepts,
+        "prediction_details": prediction_detail_rows(text, concepts, selected_scores),
+        "prediction_threshold": float(predictor.threshold),
+        "predicted_label_count": int(np.count_nonzero(np.asarray(scores) >= predictor.threshold)),
         "projection": projection[0],
         "training_projection": training_projection,
         "reconstruction": reconstruction,
@@ -326,23 +514,68 @@ def _render_concept_cards(concepts: Sequence[str], limit: int = 6) -> None:
             st.markdown(" · ".join(html.escape(name) for name in remaining), unsafe_allow_html=True)
 
 
+def _render_prediction_details(analysis: dict[str, Any]) -> None:
+    st.markdown("#### Prediction details")
+    if "prediction_details" not in analysis:
+        st.info("Analyze the paper again to see prediction scores and keyword overlap.")
+        return
+    table_options = {}
+    if "alt" in inspect.signature(st.dataframe).parameters:
+        table_options["alt"] = (
+            "Top predicted astronomy concepts with AstroBERT scores and keyword overlap."
+        )
+    st.dataframe(
+        pd.DataFrame(analysis["prediction_details"]),
+        hide_index=True,
+        column_config={"Score": st.column_config.NumberColumn(format="%.3f")},
+        **table_options,
+    )
+    st.caption(
+        f"Total predicted labels: {analysis['predicted_label_count']} | "
+        f"Saved model threshold: {analysis['prediction_threshold']:.3f}. "
+        "The table shows up to five suggestions."
+    )
+    if analysis["predicted_label_count"] == 0:
+        st.info("No score met the threshold; the highest-scoring concept is shown as a fallback.")
+    st.caption(
+        "Scores are uncalibrated model outputs, not confidence guarantees. "
+        "Keyword overlap is simulated from the submitted text; it is not "
+        "LIME/SHAP attribution and does not change the prediction."
+    )
+
+
 def _render_results(analysis: dict[str, Any]) -> None:
     with st.chat_message("user"):
-        st.markdown(f"**{analysis['title']}**")
+        st.markdown(f"**{analysis['title']}**" if analysis["title"] else "**Abstract only**")
         st.caption("Analyze this paper for Unified Astronomy Thesaurus concepts.")
 
     with st.chat_message("assistant", avatar="🌌"):
+        if analysis.get("partial_input", False):
+            st.info(
+                "Only a title or an abstract was supplied. Predictions may be less reliable "
+                "than when both are provided."
+            )
         st.markdown("### Suggested UAT concepts")
-        st.caption("Ranked model suggestions. Scores are intentionally not shown.")
+        st.caption("Ranked model suggestions.")
         _render_concept_cards(analysis["concepts"])
 
         if analysis["input_truncated"]:
             st.info(
                 "The submitted text is longer than the model's input window. "
-                "AstroBERT may not use all of the abstract."
+                "AstroBERT may not use all of the submitted text."
             )
 
+        _render_prediction_details(analysis)
         st.markdown("### How the autoencoder represents this paper")
+        st.caption(
+            "Top AstroBERT suggestions for this paper: "
+            + ", ".join(analysis["concepts"][:3])
+        )
+        st.caption(
+            "The autoencoder independently represents the same submitted text. "
+            "The suggested concepts provide context; they do not determine the map "
+            "position or reconstruction."
+        )
         map_column, reconstruction_column = st.columns([1.2, 1])
         with map_column:
             st.markdown("**Position in the learned paper map**")
@@ -351,10 +584,17 @@ def _render_results(analysis: dict[str, Any]) -> None:
                 st.info("The saved reference map is unavailable for this autoencoder bundle.")
             else:
                 figure = _embedding_figure(training_projection, analysis["projection"])
-                st.pyplot(figure, clear_figure=True)
+                plot_options = {}
+                if "alt" in inspect.signature(st.pyplot).parameters:
+                    plot_options["alt"] = (
+                        "Submitted paper among reference embeddings; top AstroBERT suggestion: "
+                        + analysis["concepts"][0]
+                    )
+                st.pyplot(figure, clear_figure=True, **plot_options)
                 plt.close(figure)
                 st.caption(
-                    "The star marks this paper among reference embeddings. "
+                    f"The star marks this paper (top suggestion: {analysis['concepts'][0]}) "
+                    "among reference embeddings. "
                     "The axes are learned representation dimensions, not physical measurements."
                 )
         with reconstruction_column:
@@ -376,7 +616,12 @@ def _render_results(analysis: dict[str, Any]) -> None:
                     unsafe_allow_html=True,
                 )
                 figure = _reconstruction_figure(analysis["reconstruction"], median, p95)
-                st.pyplot(figure, clear_figure=True)
+                plot_options = {}
+                if "alt" in inspect.signature(st.pyplot).parameters:
+                    plot_options["alt"] = (
+                        f"Submitted paper's reconstruction compared with held-out papers: {heading}."
+                    )
+                st.pyplot(figure, clear_figure=True, **plot_options)
                 plt.close(figure)
                 st.caption(
                     "This describes compression fit only. It is not a concept confidence, "
@@ -388,13 +633,12 @@ def _render_results(analysis: dict[str, Any]) -> None:
 
 
 def _render_explanation(
-    analysis: dict[str, Any],
     target: str,
     methods: dict[str, Any],
 ) -> None:
     st.markdown(f"#### Why did the model suggest {target}?")
     st.caption(
-        "Green words push this model output upward; coral words push it downward. "
+        "Bars to the right support this model output; bars to the left weaken it. "
         "These are local explanations, not causal evidence."
     )
     lime_column, shap_column = st.columns(2)
@@ -405,7 +649,12 @@ def _render_explanation(
                 st.info(f"{method.upper()} did not return an explanation.")
                 continue
             figure = _influence_figure(explanation.get("tokens", []), target, method.upper())
-            st.pyplot(figure, clear_figure=True)
+            plot_options = {}
+            if "alt" in inspect.signature(st.pyplot).parameters:
+                plot_options["alt"] = (
+                    f"{method.upper()} estimated word influences supporting or weakening {target}."
+                )
+            st.pyplot(figure, clear_figure=True, **plot_options)
             plt.close(figure)
             description = (
                 "Local word perturbations show which terms support or weaken this concept."
@@ -457,7 +706,7 @@ def main() -> None:
         <div class="hero-card">
           <div class="hero-kicker">AstroConcepts · Research assistant</div>
           <h1>From paper text to astronomy concepts</h1>
-          <p>Share a title and abstract to see suggested UAT concepts, a learned
+          <p>Share a title, an abstract, or both to see suggested UAT concepts, a learned
           representation view, and focused LIME/SHAP explanations.</p>
         </div>
         """,
@@ -482,7 +731,16 @@ def main() -> None:
         )
         st.caption("Models load from local artifact folders; text is not written to report files.")
 
+    paper_tab, comparison_tab = st.tabs(["Paper assistant", "Model comparison"])
+    with paper_tab:
+        _render_paper_assistant(astrobert_dir, autoencoder_dir, device)
+    with comparison_tab:
+        _render_model_comparison()
+
+
+def _render_paper_assistant(astrobert_dir: str, autoencoder_dir: str, device: str) -> None:
     with st.form("paper_input"):
+        st.caption("Enter a paper title, an abstract, or both.")
         title = st.text_input("Paper title", placeholder="e.g. Atmospheres of transiting exoplanets")
         abstract = st.text_area(
             "Abstract",
@@ -495,7 +753,11 @@ def main() -> None:
         st.session_state.pop("paper_analysis", None)
         st.session_state.pop("paper_explanation", None)
         try:
-            paper_text = combine_paper_text(title, abstract)
+            combine_paper_text(title, abstract)
+        except ValueError as error:
+            st.error(str(error))
+            return
+        try:
             resolved_astrobert = _resolve_path(astrobert_dir)
             resolved_autoencoder = _resolve_path(autoencoder_dir)
             with st.spinner("Reading the paper with AstroBERT and the autoencoder..."):
@@ -527,7 +789,7 @@ def main() -> None:
     analysis = st.session_state.get("paper_analysis")
     if analysis is None:
         st.chat_message("assistant", avatar="🌌").markdown(
-            "Hello! Add a paper title and abstract above, and I will suggest UAT "
+            "Hello! Add a paper title, an abstract, or both above, and I will suggest UAT "
             "concepts with visual explanations."
         )
         return
@@ -579,7 +841,6 @@ def main() -> None:
         explanation_state = st.session_state.get("paper_explanation")
         if explanation_state and explanation_state["concept"] == selected_concept:
             _render_explanation(
-                analysis,
                 selected_concept,
                 explanation_state["target"]["methods"],
             )

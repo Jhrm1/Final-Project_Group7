@@ -52,19 +52,30 @@ working NVIDIA driver.
 
 ## Streamlit chatbot
 
-The chat-style demonstration accepts a paper title and abstract, then:
+The chat-style demonstration accepts a paper title, an abstract, or both (at
+least one is required), then:
 
-1. Shows the saved AstroBERT model's threshold-selected UAT concept names.
-2. Places the paper on the autoencoder's learned 2D map and describes its
-   reconstruction relative to held-out papers.
+1. Shows the saved AstroBERT model's threshold-selected UAT concept names and
+   a ranked table of up to five scores with simulated keyword overlap.
+2. Places the same paper on the autoencoder's learned 2D map, displays its
+   top AstroBERT suggestions for context, and describes its reconstruction
+   relative to held-out papers.
 3. Lets you choose a suggested concept and generate LIME and SHAP word-influence
    charts for that prediction.
 
-The interface intentionally hides probability values, reconstruction scores,
-raw explanation tables, and JSON/CSV analysis output. It displays concept names,
-plots, and plain-language interpretations instead. Explanations are local
-perturbation results, not causal evidence. Autoencoder reconstruction describes
-compression fit and does not explain or predict UAT concepts.
+Prediction scores are uncalibrated independent AstroBERT outputs, not confidence
+guarantees. The table uses the selected checkpoint's saved threshold, not the
+0.35 example threshold from Jael's script; if no concept reaches it, the top
+concept is shown as a fallback. Keyword overlap is a simple substring match
+against the submitted text, not model attribution or a rule used to predict.
+The interface hides reconstruction scores, raw explanation tables, and JSON/CSV
+analysis output. Explanations are local
+perturbation results, not causal evidence. The autoencoder processes the paper
+text independently; the displayed concepts do not determine its map position
+or reconstruction. Reconstruction describes compression fit and does not
+explain or predict UAT concepts. Title-only or
+abstract-only submissions use only the text provided; the app does not fetch
+the missing text, and predictions may be less reliable than with both fields.
 
 The app is not publicly deployed. The Streamlit QR code above opens these setup
 instructions, not an online chatbot. To try the app, run it locally after
@@ -94,6 +105,19 @@ the trained model and autoencoder artifacts must exist locally. The Streamlit
 app computes explanations for the submitted text in the current session; it
 does not save the paper or explanation outputs to report files. Longer abstracts
 can take more time because SHAP evaluates masked versions of the text.
+
+The **Model comparison** tab works without loading models. It reads Naive Bayes
+and logistic regression scores from `reports/metrics/baseline_metrics.json` on
+each rerun and displays the 11 metrics from Jael's comparison script, rounded
+to four decimals; missing metrics appear as `N/A` and are omitted from the
+grouped comparison chart below the table. The AstroBERT column uses
+the historical, manually transcribed values in that script, **not** the newer
+scores in `reports/metrics/bert_metrics.json`. The runs or splits may differ,
+so do not assume the columns are directly comparable. The tab also briefly
+explains LIME, SHAP, and why aggregate performance scores cannot establish bias.
+After generating explanations for a submitted paper in the Paper assistant tab,
+the comparison tab also shows the same LIME and SHAP word-influence graphs for
+the selected concept. These graphs explain one prediction, not group-level bias.
 
 ## Data
 

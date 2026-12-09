@@ -7,19 +7,63 @@ import pytest
 from scripts.streamlit_app import (
     _embedding_figure,
     _influence_figure,
+    _comparison_chart_data,
     _reconstruction_figure,
     _load_reconstruction_reference,
     aggregate_token_influences,
     combine_paper_text,
+    load_model_comparison,
+    prediction_detail_rows,
     ranked_predictions,
     reconstruction_interpretation,
 )
 
 
-def test_combine_paper_text_matches_training_order_and_rejects_missing_fields():
+def test_model_comparison_reads_nested_baselines_and_handles_missing_metrics(tmp_path):
+    path = tmp_path / "baseline_metrics.json"
+    data = {"models": {
+        "naive_bayes": {"metrics": {"accuracy": 0.123456}},
+        "logistic_regression": {"metrics": {"precision@1": 0.75}},
+    }}
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    comparison = load_model_comparison(path).set_index("Metric")
+    assert comparison.shape == (11, 3)
+    assert comparison.loc["accuracy"].tolist() == ["0.1235", "N/A", "0.0000"]
+    assert comparison.loc["precision@1"].tolist() == ["N/A", "0.7500", "0.0498"]
+    assert comparison.loc["recall@5", "astroBERT (Fine-tuned)"] == "0.0606"
+    chart = _comparison_chart_data(comparison.reset_index())
+    accuracy = chart[chart["Metric"] == "accuracy"].set_index("Model")["Score"]
+    assert accuracy.to_dict() == {
+        "Naive Bayes": 0.1235,
+        "astroBERT (Fine-tuned)": 0.0,
+    }
+
+    data["models"]["naive_bayes"]["metrics"]["accuracy"] = 0.9
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert load_model_comparison(path).loc[0, "Naive Bayes"] == "0.9000"
+    assert _comparison_chart_data(load_model_comparison(path)).iloc[0]["Score"] == 0.9
+
+
+@pytest.mark.parametrize("data", [
+    {},
+    {"models": []},
+    {"models": {"naive_bayes": {"metrics": []}}},
+    {"models": {"naive_bayes": {"metrics": {"accuracy": None}}}},
+])
+def test_model_comparison_rejects_malformed_data(tmp_path, data):
+    path = tmp_path / "baseline_metrics.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_model_comparison(path)
+
+
+def test_combine_paper_text_accepts_either_field_and_preserves_training_order():
     assert combine_paper_text("  Title  ", " Abstract text ") == "Title Abstract text"
-    with pytest.raises(ValueError, match="both"):
-        combine_paper_text("Title", " ")
+    assert combine_paper_text("  Title  ", " ") == "Title"
+    assert combine_paper_text(" ", " Abstract text ") == "Abstract text"
+    with pytest.raises(ValueError, match="title or an abstract"):
+        combine_paper_text(" ", "\n")
 
 
 def test_ranked_predictions_obey_threshold_and_top_one_fallback():
@@ -29,6 +73,27 @@ def test_ranked_predictions_obey_threshold_and_top_one_fallback():
     assert ranked_predictions(
         [0.2, 0.4], ["first", "second"], threshold=0.7
     ) == ["second"]
+
+
+def test_prediction_details_use_ranked_scores_and_simulated_keyword_overlap():
+    concepts = [
+        "Exoplanet atmospheres", "Spectroscopy", "Galaxy evolution",
+        "Stars and galaxies", "Clusters", "Nebulae",
+    ]
+    scores = dict(zip(concepts, [0.98, 0.8, 0.7, 0.6, 0.5, 0.4]))
+    rows = prediction_detail_rows(
+        "EXOPLANET atmosphere transmission spectroscopy", concepts, scores
+    )
+    assert len(rows) == 5
+    assert rows[0] == {
+        "Rank": 1,
+        "UAT Concept": "Exoplanet atmospheres",
+        "Score": 0.98,
+        "Source": "AstroBERT",
+        "Evidence (keyword overlap)": "exoplanet",
+    }
+    assert rows[1]["Evidence (keyword overlap)"] == "spectroscopy"
+    assert rows[2]["Evidence (keyword overlap)"] == "No keyword overlap"
 
 
 def test_reconstruction_interpretation_uses_reference_bands_without_raw_scores():

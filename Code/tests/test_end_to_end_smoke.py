@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
+import shutil
 
 import numpy as np
+import pytest
 from streamlit.testing.v1 import AppTest
 
 import astroconcepts.autoencoder as autoencoder_module
@@ -39,6 +41,48 @@ class FakeAutoencoder:
             "projection_2d": np.array([[0.3, 0.7]]),
             "reconstruction_mse_main": np.array([0.2]),
         }
+
+
+def test_model_comparison_tab_is_available_before_submission():
+    app = AppTest.from_file(str(PROJECT_ROOT / "scripts" / "streamlit_app.py")).run()
+
+    assert not app.exception
+    assert not app.error
+    assert [tab.label for tab in app.tabs] == ["Paper assistant", "Model comparison"]
+    comparison = app.dataframe[0].value
+    assert comparison.shape == (11, 4)
+    assert comparison.loc[0, "Metric"] == "accuracy"
+    assert comparison.loc[0, "astroBERT (Fine-tuned)"] == "0.0000"
+    assert any("historical" in warning.value for warning in app.warning)
+    charts = app.get("vega_lite_chart")
+    assert len(charts) == 1
+    spec = json.loads(charts[0].proto.spec)
+    assert spec["encoding"]["yOffset"]["field"] == "Model"
+    assert spec["encoding"]["y"]["sort"] == comparison["Metric"].tolist()
+    text = "\n".join(element.value for element in app.markdown)
+    assert "**LIME**" in text and "**SHAP**" in text
+    assert "performance, not bias or fairness" in text
+    assert any("To see your paper's graphs" in item.value for item in app.tabs[1].info)
+
+
+def test_model_comparison_tab_reports_missing_and_invalid_files(tmp_path):
+    script_dir = tmp_path / "scripts"
+    script_dir.mkdir()
+    script = script_dir / "streamlit_app.py"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / "streamlit_app.py", script)
+
+    app = AppTest.from_file(str(script)).run()
+    assert not app.exception
+    assert any("Could not load baseline metrics" in error.value for error in app.error)
+    assert not app.dataframe
+
+    metrics_dir = tmp_path / "reports" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    (metrics_dir / "baseline_metrics.json").write_text("{", encoding="utf-8")
+    app.run()
+    assert not app.exception
+    assert any("Could not load baseline metrics" in error.value for error in app.error)
+    assert not app.dataframe
 
 
 def test_streamlit_paper_submission_and_explanations_end_to_end(tmp_path, monkeypatch):
@@ -111,6 +155,22 @@ def test_streamlit_paper_submission_and_explanations_end_to_end(tmp_path, monkey
     assert "Galaxy evolution" in visible_text
     assert "Within the usual range" in visible_text
     assert "0.91" not in visible_text
+    details = app.tabs[0].dataframe[0].value
+    assert details.to_dict("records") == [{
+        "Rank": 1,
+        "UAT Concept": "Galaxy evolution",
+        "Score": pytest.approx(0.91),
+        "Source": "AstroBERT",
+        "Evidence (keyword overlap)": "galaxy, evolution",
+    }]
+    assert any("Total predicted labels: 1" in item.value and "0.500" in item.value
+               for item in app.tabs[0].caption)
+    assert any("not LIME/SHAP attribution" in item.value for item in app.tabs[0].caption)
+    assert any("Top AstroBERT suggestions for this paper: Galaxy evolution" in item.value
+               for item in app.tabs[0].caption)
+    assert any("star marks this paper (top suggestion: Galaxy evolution)" in item.value
+               for item in app.tabs[0].caption)
+    assert any("do not determine the map" in item.value for item in app.tabs[0].caption)
 
     next(
         widget for widget in app.selectbox
@@ -131,3 +191,122 @@ def test_streamlit_paper_submission_and_explanations_end_to_end(tmp_path, monkey
     visible_text = "\n".join(element.value for element in app.markdown)
     assert "Why did the model suggest Galaxy evolution?" in visible_text
     assert app.session_state["paper_explanation"]["concept"] == "Galaxy evolution"
+    comparison_tab = app.tabs[1]
+    assert any(
+        "Why did the model suggest Galaxy evolution?" in item.value
+        for item in comparison_tab.markdown
+    )
+    assert len(comparison_tab.get("image")) == 2
+
+    app.run()
+    assert len(explanation_calls) == 1
+    assert len(app.tabs[1].get("image")) == 2
+
+    predictor.label_names = ["Exoplanet atmospheres", "Galaxy evolution"]
+    next(widget for widget in app.text_input if widget.label == "Paper title").set_value(
+        "Exoplanet mission"
+    )
+    next(button for button in app.button if button.label == "Analyze paper").click().run()
+    assert not app.exception
+    assert predictor.inputs[-1] == autoencoder.inputs[-1] == [
+        "Exoplanet mission We study galaxy evolution."
+    ]
+    assert any("Top AstroBERT suggestions for this paper: Exoplanet atmospheres" in item.value
+               for item in app.tabs[0].caption)
+    assert any("star marks this paper (top suggestion: Exoplanet atmospheres)" in item.value
+               for item in app.tabs[0].caption)
+    assert not app.tabs[1].get("image")
+    assert any("To see your paper's graphs" in item.value for item in app.tabs[1].info)
+
+    app.session_state["paper_analysis"].pop("prediction_details")
+    app.run()
+    assert not app.exception
+    assert any("Analyze the paper again" in item.value for item in app.tabs[0].info)
+
+
+def test_prediction_details_identify_below_threshold_fallback(tmp_path, monkeypatch):
+    predictor = FakePredictor()
+    predictor.threshold = 0.95
+    autoencoder = FakeAutoencoder()
+    monkeypatch.setenv("ASTROCONCEPTS_ASTROBERT_DIR", str(tmp_path / "astrobert"))
+    monkeypatch.setenv("ASTROCONCEPTS_AUTOENCODER_DIR", str(tmp_path / "autoencoder"))
+    monkeypatch.setattr(inference_module, "load_predictor", lambda *args, **kwargs: predictor)
+    monkeypatch.setattr(
+        autoencoder_module.AutoencoderBundle,
+        "load",
+        classmethod(lambda cls, artifact_dir, device="cpu": autoencoder),
+    )
+    app = AppTest.from_file(str(PROJECT_ROOT / "scripts" / "streamlit_app.py")).run()
+    next(widget for widget in app.text_input if widget.label == "Paper title").set_value("Galaxy")
+    next(button for button in app.button if button.label == "Analyze paper").click().run()
+
+    assert not app.exception
+    assert app.tabs[0].dataframe[0].value.iloc[0]["UAT Concept"] == "Galaxy evolution"
+    assert any("Total predicted labels: 0" in item.value and "0.950" in item.value
+               for item in app.tabs[0].caption)
+    assert any("highest-scoring concept" in item.value for item in app.tabs[0].info)
+
+
+@pytest.mark.parametrize(
+    ("title", "abstract", "expected_text"),
+    [
+        ("  Galaxy evolution  ", "", "Galaxy evolution"),
+        ("", "  We study galaxy evolution.  ", "We study galaxy evolution."),
+    ],
+)
+def test_streamlit_accepts_one_paper_field(
+    tmp_path, monkeypatch, title, abstract, expected_text
+):
+    predictor = FakePredictor()
+    autoencoder = FakeAutoencoder()
+    explanation_calls = []
+
+    def fake_explain_case(_predictor, **kwargs):
+        explanation_calls.append(kwargs)
+        return {"targets": [{"methods": {}}]}
+
+    monkeypatch.setenv("ASTROCONCEPTS_ASTROBERT_DIR", str(tmp_path / "astrobert"))
+    monkeypatch.setenv("ASTROCONCEPTS_AUTOENCODER_DIR", str(tmp_path / "autoencoder"))
+    monkeypatch.setattr(inference_module, "load_predictor", lambda *args, **kwargs: predictor)
+    monkeypatch.setattr(
+        autoencoder_module.AutoencoderBundle,
+        "load",
+        classmethod(lambda cls, artifact_dir, device="cpu": autoencoder),
+    )
+    monkeypatch.setattr(explain_module, "explain_case", fake_explain_case)
+
+    app = AppTest.from_file(str(PROJECT_ROOT / "scripts" / "streamlit_app.py")).run()
+    next(widget for widget in app.text_input if widget.label == "Paper title").set_value(title)
+    next(widget for widget in app.text_area if widget.label == "Abstract").set_value(abstract)
+    next(button for button in app.button if button.label == "Analyze paper").click().run()
+
+    assert not app.exception
+    assert not app.error
+    assert predictor.inputs == [[expected_text]]
+    assert autoencoder.inputs == [[expected_text]]
+    assert app.session_state["paper_analysis"]["text"] == expected_text
+    assert any("less reliable" in info.value for info in app.info)
+    if not title:
+        assert any("Abstract only" in element.value for element in app.markdown)
+
+    next(
+        button for button in app.button if button.label == "Explain with LIME and SHAP"
+    ).click().run()
+    assert not app.exception
+    assert not app.error
+    assert explanation_calls[0]["text"] == expected_text
+
+
+def test_streamlit_rejects_two_blank_fields_before_loading_models(monkeypatch):
+    def unexpected_load(*args, **kwargs):
+        raise AssertionError("Models must not load for an empty submission")
+
+    monkeypatch.setattr(inference_module, "load_predictor", unexpected_load)
+    app = AppTest.from_file(str(PROJECT_ROOT / "scripts" / "streamlit_app.py")).run()
+    next(widget for widget in app.text_input if widget.label == "Paper title").set_value(" ")
+    next(widget for widget in app.text_area if widget.label == "Abstract").set_value(" \n ")
+    next(button for button in app.button if button.label == "Analyze paper").click().run()
+
+    assert not app.exception
+    assert any("title or an abstract" in error.value for error in app.error)
+    assert not any("artifact folders" in info.value for info in app.info)
