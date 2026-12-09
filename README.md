@@ -53,14 +53,16 @@ instructions:
   [report PDF](olabode-ajayi-individual-project/Individual-Final-Project-Report/olabode-ajayi-final-project.pdf),
   [editable report](olabode-ajayi-individual-project/Individual-Final-Project-Report/olabode-ajayi-final-project.Rmd),
   [code snapshot](olabode-ajayi-individual-project/Code/README.md)
-- [Hesham Mushtaq](hesham-mushtaq-individual-project/)
+- [Hesham Mushtaq](hesham-mushtaq-individual-project/) -
+  [report PDF](hesham-mushtaq-individual-project/Individual-Final-Project-Report/heshammushtaq-final-project.pdf),
+  [code](hesham-mushtaq-individual-project/Code/04_bert_finetune.py)
 - [Jael Rojas Miquel](jael-rojas-miquel-individual-project/)
 - [Kaipu Liu](kaipu-liu-individual-project/)
 
 The individual folders hold each member's personal contributions. Keep the
 shared application in the top-level `Code/`; place only that member's own
-project code in their individual `Code/` folder. Each report folder expects a
-single PDF named `firstname-lastname-final-project.pdf`. Olabode's individual
+project code in their individual `Code/` folder. Each report folder should
+contain a PDF of the member's report. Olabode's individual
 folder now contains an autoencoder/explainability code snapshot from
 `autoencoder_2026-11-30` and his report PDF. The report distinguishes
 Git-attributed changes from shared code, explains the model and XAI methods

@@ -1,6 +1,6 @@
 # Hesham Mushtaq - Individual Code
 
-Place the scripts and other code representing Hesham's individual
-contribution to the final project in this folder. Keep the shared application
-code in the repository's top-level `Code/` folder; do not copy the full shared
-project here.
+[`04_bert_finetune.py`](./04_bert_finetune.py) is Hesham's individual
+astroBERT fine-tuning script. It depends on shared project code, data, and
+dependencies; this folder is not a standalone application. See the top-level
+[`Code/`](../../Code/README.md) for the shared application and setup.
