@@ -30,3 +30,7 @@ dist/
 *.pt
 *.safetensors
 
+# Local presentation scripts
+/olabode-ajayi-individual-project/Individual-Final-Project-Report/presentation-script.md
+/olabode-ajayi-individual-project/Individual-Final-Project-Report/presentation-script.pdf
+/olabode-ajayi-individual-project/Individual-Final-Project-Report/streamlit-presentation-script.pdf
