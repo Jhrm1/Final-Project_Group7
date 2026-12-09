@@ -1,0 +1,134 @@
+{
+  "model_name": "adsabs/astroBERT",
+  "settings": {
+    "learning_rates": [
+      2e-05,
+      3e-05,
+      5e-05
+    ],
+    "max_epochs": 8,
+    "patience": 2,
+    "max_len": 512,
+    "batch_size": 8,
+    "fp16": true,
+    "pos_weight_max": 100.0,
+    "seed": 42
+  },
+  "data": {
+    "train_records": 16475,
+    "val_records": 1899,
+    "test_records": 3328,
+    "num_labels": 1864
+  },
+  "lr_sweep": [
+    {
+      "learning_rate": 2e-05,
+      "epoch": 7,
+      "threshold": 0.7500000000000001,
+      "val_macro_f1": 0.15304052770638377
+    },
+    {
+      "learning_rate": 3e-05,
+      "epoch": 8,
+      "threshold": 0.7500000000000001,
+      "val_macro_f1": 0.17195777323419167
+    },
+    {
+      "learning_rate": 5e-05,
+      "epoch": 8,
+      "threshold": 0.7500000000000001,
+      "val_macro_f1": 0.17799331323624173
+    }
+  ],
+  "model": {
+    "learning_rate": 5e-05,
+    "threshold": 0.7500000000000001,
+    "best_epoch": 8,
+    "val_macro_f1_at_best_threshold": 0.17799331323624173,
+    "train_curve": [
+      {
+        "epoch": 1,
+        "train_loss": 0.41495262231786273,
+        "val_macro_f1": 0.06146446563274352,
+        "val_threshold": 0.7500000000000001
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.20329473077961543,
+        "val_macro_f1": 0.09939022489917197,
+        "val_threshold": 0.7500000000000001
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.1496978225240719,
+        "val_macro_f1": 0.1260478112427989,
+        "val_threshold": 0.8500000000000001
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.1171908843575172,
+        "val_macro_f1": 0.14581248473319036,
+        "val_threshold": 0.8
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.09363259071285285,
+        "val_macro_f1": 0.15940701037522198,
+        "val_threshold": 0.8
+      },
+      {
+        "epoch": 6,
+        "train_loss": 0.07600556942408235,
+        "val_macro_f1": 0.16863034812523917,
+        "val_threshold": 0.8500000000000001
+      },
+      {
+        "epoch": 7,
+        "train_loss": 0.06400324936449817,
+        "val_macro_f1": 0.17605821057733248,
+        "val_threshold": 0.7500000000000001
+      },
+      {
+        "epoch": 8,
+        "train_loss": 0.05640815664715703,
+        "val_macro_f1": 0.17799331323624173,
+        "val_threshold": 0.7500000000000001
+      }
+    ],
+    "metrics": {
+      "accuracy": 0.005108173076923077,
+      "micro_precision": 0.23940735610576566,
+      "micro_recall": 0.6804217926186292,
+      "micro_f1": 0.3541918249350459,
+      "macro_precision": 0.1358428184483422,
+      "macro_recall": 0.3191726137521027,
+      "macro_f1": 0.17886221124857343,
+      "weighted_f1": 0.3686904980787557,
+      "per_label_f1_npz": "/home/ubuntu/projects/final/NLP_Final_Project/reports/models/bert_per_label_f1.npz",
+      "precision@1": 0.6159855769230769,
+      "recall@1": 0.17857095161782663,
+      "precision@3": 0.4684495192307692,
+      "recall@3": 0.3807389442155067,
+      "precision@5": 0.38509615384615387,
+      "recall@5": 0.5020296435335497,
+      "frequency_bins": {
+        "Head (>500)": {
+          "n_labels": 7,
+          "mean_label_f1": 0.5714232945497721,
+          "micro_f1": 0.5668703326544468
+        },
+        "Torso (50\u2013500)": {
+          "n_labels": 351,
+          "mean_label_f1": 0.3622785099760991,
+          "micro_f1": 0.3658738729688324
+        },
+        "Tail (<50)": {
+          "n_labels": 1506,
+          "mean_label_f1": 0.13428913791758412,
+          "micro_f1": 0.2623833151122698
+        }
+      },
+      "macro_f1_present_labels": 0.22929791043145867
+    }
+  }
+}

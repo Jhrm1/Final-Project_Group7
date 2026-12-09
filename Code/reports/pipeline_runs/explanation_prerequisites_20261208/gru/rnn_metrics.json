@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "script": "03_rnn_lstm_gru.py",
+    "owner": "Group B",
+    "git_sha": "adeb4779ba3079fb2cd4ad9173d591741f19d761",
+    "script_sha256": "400c57f4fe73cd477d7922d1854c3ba7d050aa5bf5d44181fefe84fc774c4784",
+    "utils_sha256": "1d20f7bd1a3d5973458da4333609910a191082d49e62c6a8956b14c494b1c92e",
+    "rnn_sha256": "ae26e61e2b10d39ae0c516c77e4d7a65f70bce7465c493eb78b3b95a44e913f3",
+    "split_sha256": {
+      "train": "722a443e2dc208fb5107573cd0ab80c8eb09e4d8ca4729f897d0f1bc906bcc1d",
+      "val": "dc83a3e9baa163a167d3b52d05713e497c3a3473d7b7846ca392f245c461bed7",
+      "test": "acbcf833847f926c3681febac95a4616fe492f85daf97023e3ced675869d3453"
+    },
+    "label_list_sha256": "aedf5921ca6acc425e49fb637751c826357f1b76858d9b6f22a0bb623f923604",
+    "classes_sha256": "7b1770b6e0f5348356418e48db2d39f34a1c17ae854ebe9d6271c0edf27cc212",
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "torch": "2.15.0+cu132",
+    "sklearn": "1.9.1",
+    "cuda_version": "13.2",
+    "cuda_available": true,
+    "device_name": "NVIDIA A10G",
+    "run_at_utc": "2026-12-08T01:34:22Z",
+    "seed": 42,
+    "max_len": 256,
+    "embed_dim": 200,
+    "hidden_dim": 128,
+    "num_layers": 1,
+    "dropout": 0.3,
+    "batch_size": 32,
+    "grad_accum_steps": 1,
+    "effective_batch_size": 32,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0,
+    "epochs_max": 25,
+    "early_stopping_patience": 3,
+    "pos_weight_clip": [
+      1.0,
+      100.0
+    ],
+    "threshold_grid": [
+      0.05,
+      0.1,
+      0.15000000000000002,
+      0.2,
+      0.25,
+      0.3,
+      0.35000000000000003,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6000000000000001,
+      0.6500000000000001,
+      0.7000000000000001,
+      0.7500000000000001,
+      0.8,
+      0.8500000000000001,
+      0.9000000000000001
+    ],
+    "num_labels_mlb": 1864,
+    "prediction_rule": "Score >= threshold, with top-1 fallback for empty predictions.",
+    "selection_split": "val",
+    "test_used_for_selection": false,
+    "scope": "smoke_nonbenchmark"
+  },
+  "data": {
+    "train_records": 16475,
+    "val_records": 1899,
+    "num_labels": 1864,
+    "train_word_count_p95": 288
+  },
+  "models": {
+    "gru": {
+      "config": {
+        "model": "gru",
+        "hidden_dim": 128,
+        "num_layers": 1,
+        "dropout": 0.3,
+        "seed": 42,
+        "epochs": 25,
+        "smoke_batches": 2
+      },
+      "threshold": 0.05,
+      "val_macro_f1_at_best_threshold": 0.004986494138071284,
+      "best_epoch": 1,
+      "train_curve": [
+        {
+          "epoch": 1,
+          "train_loss": 0.8301273584365845,
+          "val_threshold": 0.05,
+          "val_macro_f1": 0.004986494138071284,
+          "val_micro_f1": 0.0050502516764494385,
+          "validation_records_evaluated": 128
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.803230494260788,
+          "val_threshold": 0.4,
+          "val_macro_f1": 0.004992341912233875,
+          "val_micro_f1": 0.005053082463963323,
+          "validation_records_evaluated": 128
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.7700390517711639,
+          "val_threshold": 0.35000000000000003,
+          "val_macro_f1": 0.004988549080980988,
+          "val_micro_f1": 0.005052828831240536,
+          "validation_records_evaluated": 128
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.7378700971603394,
+          "val_threshold": 0.3,
+          "val_macro_f1": 0.0049920915131003605,
+          "val_micro_f1": 0.0050628242847922484,
+          "validation_records_evaluated": 128
+        }
+      ],
+      "checkpoint_path": "gru_model.pt",
+      "pos_weight_summary": {
+        "min": 18.825511932373047,
+        "median": 100.0,
+        "max": 100.0,
+        "clip": [
+          1.0,
+          100.0
+        ]
+      },
+      "test_evaluated": false,
+      "is_smoke_run": true
+    }
+  }
+}

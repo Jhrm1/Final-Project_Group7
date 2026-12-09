@@ -1,0 +1,83 @@
+{
+  "checkpoint": "/home/ubuntu/projects/final/NLP_Final_Project/reports/pipeline_runs/20261208T013729Z/rnn/gru/gru_model.pt",
+  "checkpoint_sha256": "a86620b34a19884e679e015f4d46515a6eb07c5c3303c02e618cc0d2e64ffbc5",
+  "split_sha256": {
+    "train": "722a443e2dc208fb5107573cd0ab80c8eb09e4d8ca4729f897d0f1bc906bcc1d",
+    "val": "dc83a3e9baa163a167d3b52d05713e497c3a3473d7b7846ca392f245c461bed7",
+    "test": "acbcf833847f926c3681febac95a4616fe492f85daf97023e3ced675869d3453"
+  },
+  "test_records": 3328,
+  "threshold": 0.7000000000000001,
+  "metrics": {
+    "accuracy": 0.00390625,
+    "micro_precision": 0.20096783376031882,
+    "micro_recall": 0.5459402460456942,
+    "micro_f1": 0.29378830294317926,
+    "macro_precision": 0.1000039705207625,
+    "macro_recall": 0.20754807628894423,
+    "macro_f1": 0.12491809809855396,
+    "weighted_f1": 0.3052588445328706,
+    "per_label_f1_summary": {
+      "n_labels": 1864,
+      "n_zero_f1": 1109,
+      "n_nonzero_f1": 755,
+      "mean": 0.12491809809855396,
+      "median": 0.0,
+      "p90": 0.4,
+      "p99": 0.6666666666666666,
+      "histogram": {
+        "bin_edges": [
+          0.0,
+          0.1,
+          0.2,
+          0.30000000000000004,
+          0.4,
+          0.5,
+          0.6000000000000001,
+          0.7000000000000001,
+          0.8,
+          0.9,
+          1.0
+        ],
+        "counts": [
+          1153,
+          157,
+          217,
+          141,
+          92,
+          59,
+          33,
+          1,
+          5,
+          6
+        ]
+      }
+    },
+    "per_label_f1_npz": "gru_per_label_f1.npz",
+    "precision@1": 0.5339543269230769,
+    "recall@1": 0.15195148818195692,
+    "precision@3": 0.3887219551282052,
+    "recall@3": 0.31542545995671,
+    "precision@5": 0.31688701923076923,
+    "recall@5": 0.4155300970730658,
+    "frequency_bins": {
+      "Head (>500)": {
+        "n_labels": 7,
+        "mean_label_f1": 0.5318808924233528,
+        "micro_f1": 0.5264220801077079
+      },
+      "Torso (50\u2013500)": {
+        "n_labels": 351,
+        "mean_label_f1": 0.2958313711667914,
+        "micro_f1": 0.303352207245578
+      },
+      "Tail (<50)": {
+        "n_labels": 1506,
+        "mean_label_f1": 0.08319213634076848,
+        "micro_f1": 0.18631673845537414
+      }
+    },
+    "macro_f1_present_labels": 0.160142596186867,
+    "is_smoke_evaluation": false
+  }
+}

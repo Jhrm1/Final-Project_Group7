@@ -1,0 +1,488 @@
+{
+  "schema_version": "1.0",
+  "case_id": "integration_svd",
+  "generated_at_utc": "2026-12-08T03:31:26.140463+00:00",
+  "model": "svd",
+  "task": "regression",
+  "source": {
+    "type": "packaged_integration_example",
+    "purpose": "Verify explanation behavior; not a performance evaluation."
+  },
+  "text": "Galaxy evolution and star formation in molecular clouds.",
+  "true_labels": null,
+  "predictor_metadata": {
+    "artifact": "/home/ubuntu/projects/final/NLP_Final_Project/reports/smoke_autoencoder/models/autoencoder",
+    "tokenization": "fitted TF-IDF vocabulary",
+    "max_length": null,
+    "score_units": "normalized SVD coordinate",
+    "scope": "smoke_test_not_benchmark",
+    "main_latent_dim": 8,
+    "device": "cpu",
+    "interpretation": "Representation or reconstruction explanation; not a concept-classification explanation."
+  },
+  "input_info": {
+    "input_tokens": 8,
+    "max_tokens": null,
+    "truncated": false,
+    "tokenization": "fitted TF-IDF vocabulary",
+    "truncation_note": "No sequence-length truncation; fitted vocabulary still limits features."
+  },
+  "selection": {
+    "rule": "largest_absolute_score",
+    "top_labels": 2
+  },
+  "config": {
+    "seed": 42,
+    "num_samples": 48,
+    "max_evals": 65,
+    "num_features": 12,
+    "batch_size": 8,
+    "deletion_k": 3
+  },
+  "targets": [
+    {
+      "index": 4,
+      "name": "normalized_svd_component_4",
+      "score": 0.4596382975578308,
+      "units": "normalized SVD coordinate",
+      "methods": {
+        "lime": {
+          "method": "lime",
+          "implementation": "lime.lime_tabular.LimeTabularExplainer (regression on text-presence masks)",
+          "library_version": "0.2.0.1",
+          "mask_token": "[MASK]",
+          "tokenization": "position-specific whitespace tokens",
+          "num_samples": 48,
+          "num_features_selected": 8,
+          "intercept": 0.26153621005645555,
+          "local_prediction": 0.5221966331266308,
+          "original_score": 0.4596382975578308,
+          "local_prediction_error": 0.06255833556879997,
+          "local_prediction_absolute_error": 0.06255833556879997,
+          "local_weighted_r2": 0.7781303101825192,
+          "fit_note": "Weighted in-neighborhood surrogate fit, not held-out predictive accuracy.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "Galaxy",
+              "start": 0,
+              "end": 6,
+              "weight": 0.14623935070351207,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 1,
+              "token": "evolution",
+              "start": 7,
+              "end": 16,
+              "weight": 0.02715930554264515,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 2,
+              "token": "and",
+              "start": 17,
+              "end": 20,
+              "weight": -0.0031690626957285137,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 3,
+              "token": "star",
+              "start": 21,
+              "end": 25,
+              "weight": 0.05481585349127954,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 4,
+              "token": "formation",
+              "start": 26,
+              "end": 35,
+              "weight": 0.12146197846179911,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 5,
+              "token": "in",
+              "start": 36,
+              "end": 38,
+              "weight": -0.029897237071314482,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 6,
+              "token": "molecular",
+              "start": 39,
+              "end": 48,
+              "weight": -0.030654806234975063,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 7,
+              "token": "clouds.",
+              "start": 49,
+              "end": 56,
+              "weight": -0.025294959127042653,
+              "selected_in_surrogate": true
+            }
+          ],
+          "units": "normalized SVD coordinate",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              0,
+              4,
+              3
+            ],
+            "removed_tokens": [
+              "Galaxy",
+              "formation",
+              "star"
+            ],
+            "k": 3,
+            "original_score": 0.4596382975578308,
+            "score_after_deletion": 0.23312973976135254,
+            "score_drop": 0.22650855779647827,
+            "random_removed_token_indices": [
+              0,
+              5,
+              7
+            ],
+            "random_score_after_deletion": 0.4104517102241516,
+            "random_score_drop": 0.0491865873336792,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        },
+        "shap": {
+          "method": "shap",
+          "implementation": "shap.Explainer / permutation / text masker",
+          "library_version": "0.49.1",
+          "mask_token": "[MASK]",
+          "masker_mask_string": " [MASK] ",
+          "tokenization": "position-specific whitespace text masker",
+          "requested_max_evals": 65,
+          "effective_max_evals": 65,
+          "minimum_evals": 17,
+          "token_count": 8,
+          "base_value": 0.0,
+          "sum_attributions": 0.4596382975578308,
+          "base_plus_sum": 0.4596382975578308,
+          "original_score": 0.4596382975578308,
+          "additivity_residual": 0.0,
+          "baseline_note": "The same text with all masker tokens replaced by [MASK].",
+          "additivity_note": "An accounting check; does not establish faithfulness or model correctness.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "Galaxy ",
+              "start": 0,
+              "end": 7,
+              "weight": 0.2392377331852913
+            },
+            {
+              "token_index": 1,
+              "token": "evolution ",
+              "start": 7,
+              "end": 17,
+              "weight": 0.02604227513074875
+            },
+            {
+              "token_index": 2,
+              "token": "and ",
+              "start": 17,
+              "end": 21,
+              "weight": 0.0
+            },
+            {
+              "token_index": 3,
+              "token": "star ",
+              "start": 21,
+              "end": 26,
+              "weight": 0.05056556065877279
+            },
+            {
+              "token_index": 4,
+              "token": "formation ",
+              "start": 26,
+              "end": 36,
+              "weight": 0.1271329422791799
+            },
+            {
+              "token_index": 5,
+              "token": "in ",
+              "start": 36,
+              "end": 39,
+              "weight": 0.0
+            },
+            {
+              "token_index": 6,
+              "token": "molecular ",
+              "start": 39,
+              "end": 49,
+              "weight": -0.01943446199099223
+            },
+            {
+              "token_index": 7,
+              "token": "clouds.",
+              "start": 49,
+              "end": 56,
+              "weight": 0.03609424829483032
+            }
+          ],
+          "units": "normalized SVD coordinate",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              0,
+              4,
+              3
+            ],
+            "removed_tokens": [
+              "Galaxy ",
+              "formation ",
+              "star "
+            ],
+            "k": 3,
+            "original_score": 0.4596382975578308,
+            "score_after_deletion": 0.23312973976135254,
+            "score_drop": 0.22650855779647827,
+            "random_removed_token_indices": [
+              0,
+              5,
+              7
+            ],
+            "random_score_after_deletion": 0.4104517102241516,
+            "random_score_drop": 0.0491865873336792,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        }
+      }
+    },
+    {
+      "index": 14,
+      "name": "normalized_svd_component_14",
+      "score": 0.4331045150756836,
+      "units": "normalized SVD coordinate",
+      "methods": {
+        "lime": {
+          "method": "lime",
+          "implementation": "lime.lime_tabular.LimeTabularExplainer (regression on text-presence masks)",
+          "library_version": "0.2.0.1",
+          "mask_token": "[MASK]",
+          "tokenization": "position-specific whitespace tokens",
+          "num_samples": 48,
+          "num_features_selected": 8,
+          "intercept": 0.17799401242363563,
+          "local_prediction": 0.48299144124943993,
+          "original_score": 0.4331045150756836,
+          "local_prediction_error": 0.04988692617375634,
+          "local_prediction_absolute_error": 0.04988692617375634,
+          "local_weighted_r2": 0.7506095819281245,
+          "fit_note": "Weighted in-neighborhood surrogate fit, not held-out predictive accuracy.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "Galaxy",
+              "start": 0,
+              "end": 6,
+              "weight": 0.03478091633001845,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 1,
+              "token": "evolution",
+              "start": 7,
+              "end": 16,
+              "weight": 0.04716036984448413,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 2,
+              "token": "and",
+              "start": 17,
+              "end": 20,
+              "weight": -0.0058008422686720105,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 3,
+              "token": "star",
+              "start": 21,
+              "end": 25,
+              "weight": -0.003668569433193063,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 4,
+              "token": "formation",
+              "start": 26,
+              "end": 35,
+              "weight": -0.0016866041010218536,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 5,
+              "token": "in",
+              "start": 36,
+              "end": 38,
+              "weight": -0.012468757085805974,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 6,
+              "token": "molecular",
+              "start": 39,
+              "end": 48,
+              "weight": 0.14657795533968998,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 7,
+              "token": "clouds.",
+              "start": 49,
+              "end": 56,
+              "weight": 0.10010296020030461,
+              "selected_in_surrogate": true
+            }
+          ],
+          "units": "normalized SVD coordinate",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              6,
+              7,
+              1
+            ],
+            "removed_tokens": [
+              "molecular",
+              "clouds.",
+              "evolution"
+            ],
+            "k": 3,
+            "original_score": 0.4331045150756836,
+            "score_after_deletion": 0.13563936948776245,
+            "score_drop": 0.29746514558792114,
+            "random_removed_token_indices": [
+              0,
+              5,
+              7
+            ],
+            "random_score_after_deletion": 0.3636486232280731,
+            "random_score_drop": 0.06945589184761047,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        },
+        "shap": {
+          "method": "shap",
+          "implementation": "shap.Explainer / permutation / text masker",
+          "library_version": "0.49.1",
+          "mask_token": "[MASK]",
+          "masker_mask_string": " [MASK] ",
+          "tokenization": "position-specific whitespace text masker",
+          "requested_max_evals": 65,
+          "effective_max_evals": 65,
+          "minimum_evals": 17,
+          "token_count": 8,
+          "base_value": 0.0,
+          "sum_attributions": 0.4331045150756836,
+          "base_plus_sum": 0.4331045150756836,
+          "original_score": 0.4331045150756836,
+          "additivity_residual": 0.0,
+          "baseline_note": "The same text with all masker tokens replaced by [MASK].",
+          "additivity_note": "An accounting check; does not establish faithfulness or model correctness.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "Galaxy ",
+              "start": 0,
+              "end": 7,
+              "weight": 0.04010505353411039
+            },
+            {
+              "token_index": 1,
+              "token": "evolution ",
+              "start": 7,
+              "end": 17,
+              "weight": 0.08815561110774676
+            },
+            {
+              "token_index": 2,
+              "token": "and ",
+              "start": 17,
+              "end": 21,
+              "weight": 0.0
+            },
+            {
+              "token_index": 3,
+              "token": "star ",
+              "start": 21,
+              "end": 26,
+              "weight": 0.02429196983575821
+            },
+            {
+              "token_index": 4,
+              "token": "formation ",
+              "start": 26,
+              "end": 36,
+              "weight": -0.03668766220410665
+            },
+            {
+              "token_index": 5,
+              "token": "in ",
+              "start": 36,
+              "end": 39,
+              "weight": 0.0
+            },
+            {
+              "token_index": 6,
+              "token": "molecular ",
+              "start": 39,
+              "end": 49,
+              "weight": 0.11491587509711583
+            },
+            {
+              "token_index": 7,
+              "token": "clouds.",
+              "start": 49,
+              "end": 56,
+              "weight": 0.20232366770505905
+            }
+          ],
+          "units": "normalized SVD coordinate",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              7,
+              6,
+              1
+            ],
+            "removed_tokens": [
+              "clouds.",
+              "molecular ",
+              "evolution "
+            ],
+            "k": 3,
+            "original_score": 0.4331045150756836,
+            "score_after_deletion": 0.13563936948776245,
+            "score_drop": 0.29746514558792114,
+            "random_removed_token_indices": [
+              0,
+              5,
+              7
+            ],
+            "random_score_after_deletion": 0.3636486232280731,
+            "random_score_drop": 0.06945589184761047,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        }
+      }
+    }
+  ],
+  "prediction_work": {
+    "requested_rows": 163,
+    "unique_texts_evaluated": 73,
+    "model_batch_calls": 17
+  },
+  "interpretation": "Local input influence for this frozen model and masking scheme; not causal importance, scientific truth, or interaction values."
+}

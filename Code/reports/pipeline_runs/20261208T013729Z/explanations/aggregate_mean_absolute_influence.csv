@@ -1,0 +1,129 @@
+model,target,method,units,token,mean_absolute_influence,n_explained_cases,case_ids
+naive_bayes,molecular clouds,lime,probability,Galaxy,0.11065699727588665,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,molecular,0.09782314341180885,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,formation,0.06982892717085298,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,star,0.05017372754852023,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,clouds.,0.02267440517937115,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,evolution,0.018389672143611195,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,in,0.017062941833387288,1,integration_naive_bayes
+naive_bayes,molecular clouds,lime,probability,and,0.006221561103128308,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,molecular,0.16185528731639312,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,Galaxy,0.12258510203014926,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,formation,0.08857669262901365,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,star,0.06926572243752609,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,evolution,0.03219903486850221,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,clouds.,0.015315672325915465,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,and,0.0,1,integration_naive_bayes
+naive_bayes,molecular clouds,shap,probability,in,0.0,1,integration_naive_bayes
+logistic_regression,galaxy evolution,lime,probability,Galaxy,0.15535750195168468,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,formation,0.05810853857326131,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,clouds.,0.05790451825301326,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,molecular,0.04473768372614696,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,evolution,0.01440750436004185,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,and,0.013060461278590514,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,in,0.011001568636037273,1,integration_logistic_regression
+logistic_regression,galaxy evolution,lime,probability,star,0.008863793335618524,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,Galaxy,0.2781837915206009,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,formation,0.06614764631258824,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,clouds.,0.061654888154648,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,molecular,0.032017843358842696,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,evolution,0.022462189488644507,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,star,0.019798702786650833,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,and,0.0,1,integration_logistic_regression
+logistic_regression,galaxy evolution,shap,probability,in,0.0,1,integration_logistic_regression
+lstm,quantum gravity,lime,probability,stars,0.019708510243499754,1,integration_lstm
+lstm,quantum gravity,lime,probability,galaxy,0.016118855436447838,1,integration_lstm
+lstm,quantum gravity,lime,probability,orbit,0.01079777453258006,1,integration_lstm
+lstm,quantum gravity,lime,probability,planet,0.007345539476731685,1,integration_lstm
+lstm,quantum gravity,shap,probability,stars,0.024773755243846347,1,integration_lstm
+lstm,quantum gravity,shap,probability,galaxy,0.022202617355755398,1,integration_lstm
+lstm,quantum gravity,shap,probability,orbit,0.01583269877093179,1,integration_lstm
+lstm,quantum gravity,shap,probability,planet,0.01435107844216483,1,integration_lstm
+gru,xenobiology,lime,probability,stars,0.049820235637392,1,integration_gru
+gru,xenobiology,lime,probability,galaxy,0.02197728354823411,1,integration_gru
+gru,xenobiology,lime,probability,planet,0.017570367261548026,1,integration_gru
+gru,xenobiology,lime,probability,orbit,0.010022034629125442,1,integration_gru
+gru,xenobiology,shap,probability,stars,0.06493947548525673,1,integration_gru
+gru,xenobiology,shap,probability,galaxy,0.03335145967347281,1,integration_gru
+gru,xenobiology,shap,probability,planet,0.028904378414154053,1,integration_gru
+gru,xenobiology,shap,probability,orbit,0.018932655453681946,1,integration_gru
+astrobert,star formation,lime,probability,star,0.11723727562441666,1,integration_astrobert
+astrobert,star formation,lime,probability,formation,0.09626077291705032,1,integration_astrobert
+astrobert,star formation,lime,probability,Galaxy,0.08175304515126997,1,integration_astrobert
+astrobert,star formation,lime,probability,clouds.,0.07077764904071042,1,integration_astrobert
+astrobert,star formation,lime,probability,molecular,0.07056590503842523,1,integration_astrobert
+astrobert,star formation,lime,probability,evolution,0.04707452776431946,1,integration_astrobert
+astrobert,star formation,lime,probability,in,0.033017181146954414,1,integration_astrobert
+astrobert,star formation,lime,probability,and,0.02661938734275625,1,integration_astrobert
+astrobert,star formation,shap,probability,Galaxy,0.24656380837162337,1,integration_astrobert
+astrobert,star formation,shap,probability,star,0.23253006239732107,1,integration_astrobert
+astrobert,star formation,shap,probability,clouds.,0.1563972532749176,1,integration_astrobert
+astrobert,star formation,shap,probability,formation,0.13331876695156097,1,integration_astrobert
+astrobert,star formation,shap,probability,molecular,0.1281296114126841,1,integration_astrobert
+astrobert,star formation,shap,probability,in,0.05815508961677551,1,integration_astrobert
+astrobert,star formation,shap,probability,evolution,0.012955686698357264,1,integration_astrobert
+astrobert,star formation,shap,probability,and,0.012042467792828878,1,integration_astrobert
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,Galaxy,0.14623935070351207,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,formation,0.12146197846179911,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,star,0.05481585349127954,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,molecular,0.030654806234975063,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,in,0.029897237071314482,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,evolution,0.02715930554264515,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,clouds.,0.025294959127042653,1,integration_svd
+svd,normalized_svd_component_4,lime,normalized SVD coordinate,and,0.0031690626957285137,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,Galaxy,0.2392377331852913,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,formation,0.1271329422791799,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,star,0.05056556065877279,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,clouds.,0.03609424829483032,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,evolution,0.02604227513074875,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,molecular,0.01943446199099223,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,and,0.0,1,integration_svd
+svd,normalized_svd_component_4,shap,normalized SVD coordinate,in,0.0,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,molecular,0.14657795533968998,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,clouds.,0.10010296020030461,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,evolution,0.04716036984448413,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,Galaxy,0.03478091633001845,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,in,0.012468757085805974,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,and,0.0058008422686720105,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,star,0.003668569433193063,1,integration_svd
+svd,normalized_svd_component_14,lime,normalized SVD coordinate,formation,0.0016866041010218536,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,clouds.,0.20232366770505905,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,molecular,0.11491587509711583,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,evolution,0.08815561110774676,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,Galaxy,0.04010505353411039,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,formation,0.03668766220410665,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,star,0.02429196983575821,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,and,0.0,1,integration_svd
+svd,normalized_svd_component_14,shap,normalized SVD coordinate,in,0.0,1,integration_svd
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,star,0.003651345913242767,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,clouds.,0.0035760417096244728,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,Galaxy,0.003059502821587418,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,molecular,0.0021988823597979554,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,formation,0.0021361302836862077,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,evolution,0.0019806211262853087,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,in,0.0018858806061425525,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,lime,mean squared reconstruction error in normalized SVD space,and,0.0006364327701283044,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,evolution,0.013371644075959921,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,clouds.,0.01069180527701974,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,Galaxy,0.005635033206393321,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,molecular,0.004250086843967438,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,formation,0.00034896967311700183,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,star,0.0002801765998204549,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,and,3.5700698693593344e-09,1,integration_autoencoder_2d
+autoencoder_2d,reconstruction_mse_2d,shap,mean squared reconstruction error in normalized SVD space,in,0.0,1,integration_autoencoder_2d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,star,0.006122999745735463,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,Galaxy,0.003187628152725937,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,formation,0.0030336850940511136,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,evolution,0.0025745118903611136,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,in,0.002192136273540025,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,molecular,0.0020473648621450887,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,and,0.0006671983073301844,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,lime,mean squared reconstruction error in normalized SVD space,clouds.,0.0001376032010773993,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,Galaxy,0.013205530432363352,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,evolution,0.007755492037783067,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,formation,0.006751345004886389,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,clouds.,0.005609455984085798,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,molecular,0.0044884770177304745,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,star,0.0037032105028629303,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,and,0.0,1,integration_autoencoder_32d
+autoencoder_32d,reconstruction_mse_main,shap,mean squared reconstruction error in normalized SVD space,in,0.0,1,integration_autoencoder_32d

@@ -1,0 +1,196 @@
+{
+  "provenance": {
+    "script": "05_autoencoder_viz.py",
+    "git_sha": "adeb4779ba3079fb2cd4ad9173d591741f19d761",
+    "run_at_utc": "2026-12-08T01:34:30.884309+00:00",
+    "python": "3.12.16",
+    "packages": {
+      "numpy": "2.3.5",
+      "scikit-learn": "1.9.1",
+      "torch": "2.15.0",
+      "matplotlib": "3.11.2",
+      "joblib": "1.6.0",
+      "umap-learn": "0.5.12"
+    },
+    "device": "cuda",
+    "cuda_available": true,
+    "run_scope": "smoke_test_not_benchmark",
+    "classification_benchmark": false,
+    "training_parameters": {
+      "tfidf_features": 512,
+      "svd_components": 24,
+      "main_latent_dim": 8,
+      "hidden_dims": [
+        32,
+        16
+      ],
+      "batch_size": 16,
+      "epochs": 2,
+      "patience": 2,
+      "learning_rate": 0.001,
+      "weight_decay": 0.0,
+      "validation_fraction": 0.1,
+      "seed": 42
+    },
+    "threads": 2,
+    "train_file_sha256": "722a443e2dc208fb5107573cd0ab80c8eb09e4d8ca4729f897d0f1bc906bcc1d",
+    "test_file_sha256": "acbcf833847f926c3681febac95a4616fe492f85daf97023e3ced675869d3453",
+    "script_sha256": "fe88d79b746bfc98b5637faecf9f89b84fa19b6e9404f0d821343ca5be03576f",
+    "module_sha256": "776c5a9261a38ee26b0faec04d0b9b5a1e53e1e6f6d9299243fa88803573f71a",
+    "preprocessing": {
+      "requested_svd_components": 24,
+      "actual_svd_components": 24,
+      "actual_tfidf_features": 512,
+      "svd_explained_variance": 0.5623626115954896,
+      "fit_documents": 58,
+      "fit_scope": "autoencoder_optimization_partition_only",
+      "normalization": "row L2; SVD components are not whitened"
+    },
+    "projection": {
+      "method": "PCA",
+      "requested_method": "pca",
+      "fit_scope": "official_training_split_only",
+      "heldout_transform": true,
+      "fallback_reason": null
+    },
+    "partition_policy": "reserve reconstruction validation before TF-IDF/SVD fitting; never fit test"
+  },
+  "data": {
+    "train_records": 64,
+    "test_records": 24,
+    "available_train_records": 16475,
+    "available_test_records": 3328,
+    "optimization_records": 58,
+    "reconstruction_validation_records": 6,
+    "num_labels": 1864,
+    "unseen_test_labels": []
+  },
+  "models": {
+    "ae_2d": {
+      "latent_dim": 2,
+      "best_epoch": 2,
+      "best_val_mse": 0.04531116783618927,
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.04977813375921085,
+          "val_loss": 0.048279985785484314
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.04699772326596852,
+          "val_loss": 0.04531116783618927
+        }
+      ],
+      "heldout_test": {
+        "mean_mse": 0.04124979302287102,
+        "median_mse": 0.040297769010066986,
+        "p95_mse": 0.04963165149092674,
+        "n_documents": 24
+      },
+      "reconstruction_validation": {
+        "mean_mse": 0.04531116783618927,
+        "median_mse": 0.04686363413929939,
+        "p95_mse": 0.05354331061244011,
+        "n_documents": 6
+      }
+    },
+    "ae_32d_umap": {
+      "latent_dim": 8,
+      "best_epoch": 2,
+      "best_val_mse": 0.03960694745182991,
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.05147115320994936,
+          "val_loss": 0.04278245195746422
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.04815720535557846,
+          "val_loss": 0.03960694745182991
+        }
+      ],
+      "heldout_test": {
+        "mean_mse": 0.039868127554655075,
+        "median_mse": 0.039054688066244125,
+        "p95_mse": 0.047799766063690186,
+        "n_documents": 24
+      },
+      "reconstruction_validation": {
+        "mean_mse": 0.03960694372653961,
+        "median_mse": 0.03910493850708008,
+        "p95_mse": 0.046347759664058685,
+        "n_documents": 6
+      },
+      "projection_method": "PCA",
+      "legacy_key_note": "Historical key; read latent_dim/projection_method for actual configuration"
+    }
+  },
+  "dominant_label_top_k": [
+    "active galactic nuclei",
+    "galaxy evolution",
+    "protoplanetary disks",
+    "exoplanets",
+    "binary stars",
+    "pulsars",
+    "radio transient sources",
+    "solar coronal mass ejections",
+    "radio astronomy",
+    "asteroids",
+    "close binary stars",
+    "astrochemistry",
+    "astronomical methods",
+    "rr lyrae variable stars",
+    "circumstellar dust"
+  ],
+  "plot_counts": {
+    "14a": {
+      "other": 18,
+      "active galactic nuclei": 2,
+      "galaxy evolution": 0,
+      "protoplanetary disks": 1,
+      "exoplanets": 1,
+      "binary stars": 0,
+      "pulsars": 0,
+      "radio transient sources": 0,
+      "solar coronal mass ejections": 1,
+      "radio astronomy": 0,
+      "asteroids": 1,
+      "close binary stars": 0,
+      "astrochemistry": 0,
+      "astronomical methods": 0,
+      "rr lyrae variable stars": 0,
+      "circumstellar dust": 0
+    },
+    "14b": {
+      "other": 18,
+      "active galactic nuclei": 2,
+      "galaxy evolution": 0,
+      "protoplanetary disks": 1,
+      "exoplanets": 1,
+      "binary stars": 0,
+      "pulsars": 0,
+      "radio transient sources": 0,
+      "solar coronal mass ejections": 1,
+      "radio astronomy": 0,
+      "asteroids": 1,
+      "close binary stars": 0,
+      "astrochemistry": 0,
+      "astronomical methods": 0,
+      "rr lyrae variable stars": 0,
+      "circumstellar dust": 0
+    }
+  },
+  "figures": {
+    "14a": "figures/14a_ae_latent_2d.png",
+    "14b": "figures/14b_ae_latent_32d_umap.png",
+    "14c": "figures/14c_ae_recon_curve.png"
+  },
+  "artifacts": {
+    "reusable_bundle": "models/autoencoder",
+    "reconstruction_scores": "metrics/autoencoder_reconstruction_scores.csv",
+    "normalized_svd_component_errors": "metrics/autoencoder_reconstruction_feature_error.csv"
+  },
+  "interpretation": "Reconstruction error measures representation compression; it is not classifier F1, a concept-prediction explanation, scientific correctness, or document quality."
+}

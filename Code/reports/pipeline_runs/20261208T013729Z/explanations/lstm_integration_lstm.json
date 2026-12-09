@@ -1,0 +1,226 @@
+{
+  "schema_version": "1.0",
+  "case_id": "integration_lstm",
+  "generated_at_utc": "2026-12-08T03:31:16.613531+00:00",
+  "model": "lstm",
+  "task": "classification",
+  "source": {
+    "type": "packaged_integration_example",
+    "purpose": "Verify explanation behavior; not a performance evaluation."
+  },
+  "text": "galaxy stars planet orbit",
+  "true_labels": null,
+  "predictor_metadata": {
+    "artifact": "/home/ubuntu/projects/final/NLP_Final_Project/examples/smoke_models/lstm/lstm_model.pt",
+    "artifact_sha256": "6359b07e35200a83a933045133506fe098b6cfa662a85b235bb5154f3d3211fc",
+    "max_length": 256,
+    "tokenization": "lowercase whitespace words",
+    "model_settings": {
+      "vocab_size": 50002,
+      "embed_dim": 200,
+      "hidden_dim": 128,
+      "num_labels": 1864,
+      "rnn_type": "lstm",
+      "pad_idx": 0,
+      "dropout": 0.3,
+      "num_layers": 1
+    },
+    "device": "cpu",
+    "split_sha256": {
+      "train": "722a443e2dc208fb5107573cd0ab80c8eb09e4d8ca4729f897d0f1bc906bcc1d",
+      "val": "dc83a3e9baa163a167d3b52d05713e497c3a3473d7b7846ca392f245c461bed7",
+      "test": "acbcf833847f926c3681febac95a4616fe492f85daf97023e3ced675869d3453"
+    },
+    "scope": "smoke_nonbenchmark",
+    "smoke_test": true
+  },
+  "input_info": {
+    "input_tokens": 4,
+    "max_tokens": 256,
+    "truncated": false,
+    "tokenization": "lowercase whitespace words",
+    "truncation_note": "Each perturbed input is independently truncated to the saved word limit; deletion may bring later words into view."
+  },
+  "selection": {
+    "rule": "highest_probability",
+    "top_labels": 1
+  },
+  "config": {
+    "seed": 42,
+    "num_samples": 48,
+    "max_evals": 65,
+    "num_features": 12,
+    "batch_size": 8,
+    "deletion_k": 3
+  },
+  "targets": [
+    {
+      "index": 1295,
+      "name": "quantum gravity",
+      "score": 0.5637203454971313,
+      "units": "probability",
+      "methods": {
+        "lime": {
+          "method": "lime",
+          "implementation": "lime.lime_text.LimeTextExplainer (position-specific binary target)",
+          "library_version": "0.2.0.1",
+          "mask_token": "[MASK]",
+          "tokenization": "position-specific whitespace tokens",
+          "num_samples": 48,
+          "num_features_selected": 4,
+          "intercept": 0.5025037473404903,
+          "local_prediction": 0.5564744270297497,
+          "original_score": 0.5637203454971313,
+          "local_prediction_error": -0.007245918467381651,
+          "local_prediction_absolute_error": 0.007245918467381651,
+          "local_weighted_r2": 0.9208983631856227,
+          "fit_note": "Weighted in-neighborhood surrogate fit, not held-out predictive accuracy.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "galaxy",
+              "start": 0,
+              "end": 6,
+              "weight": 0.016118855436447838,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 1,
+              "token": "stars",
+              "start": 7,
+              "end": 12,
+              "weight": 0.019708510243499754,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 2,
+              "token": "planet",
+              "start": 13,
+              "end": 19,
+              "weight": 0.007345539476731685,
+              "selected_in_surrogate": true
+            },
+            {
+              "token_index": 3,
+              "token": "orbit",
+              "start": 20,
+              "end": 25,
+              "weight": 0.01079777453258006,
+              "selected_in_surrogate": true
+            }
+          ],
+          "units": "probability",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              1,
+              0,
+              3
+            ],
+            "removed_tokens": [
+              "stars",
+              "galaxy",
+              "orbit"
+            ],
+            "k": 3,
+            "original_score": 0.5637203454971313,
+            "score_after_deletion": 0.528911828994751,
+            "score_drop": 0.03480851650238037,
+            "random_removed_token_indices": [
+              0,
+              2,
+              3
+            ],
+            "random_score_after_deletion": 0.5587611198425293,
+            "random_score_drop": 0.004959225654602051,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        },
+        "shap": {
+          "method": "shap",
+          "implementation": "shap.Explainer / permutation / text masker",
+          "library_version": "0.49.1",
+          "mask_token": "[MASK]",
+          "masker_mask_string": " [MASK] ",
+          "tokenization": "position-specific whitespace text masker",
+          "requested_max_evals": 65,
+          "effective_max_evals": 65,
+          "minimum_evals": 9,
+          "token_count": 4,
+          "base_value": 0.486560195684433,
+          "sum_attributions": 0.07716014981269836,
+          "base_plus_sum": 0.5637203454971313,
+          "original_score": 0.5637203454971313,
+          "additivity_residual": 0.0,
+          "baseline_note": "The same text with all masker tokens replaced by [MASK].",
+          "additivity_note": "An accounting check; does not establish faithfulness or model correctness.",
+          "tokens": [
+            {
+              "token_index": 0,
+              "token": "galaxy ",
+              "start": 0,
+              "end": 7,
+              "weight": 0.022202617355755398
+            },
+            {
+              "token_index": 1,
+              "token": "stars ",
+              "start": 7,
+              "end": 13,
+              "weight": 0.024773755243846347
+            },
+            {
+              "token_index": 2,
+              "token": "planet ",
+              "start": 13,
+              "end": 20,
+              "weight": 0.01435107844216483
+            },
+            {
+              "token_index": 3,
+              "token": "orbit",
+              "start": 20,
+              "end": 25,
+              "weight": 0.01583269877093179
+            }
+          ],
+          "units": "probability",
+          "deletion_diagnostic": {
+            "status": "computed",
+            "removed_token_indices": [
+              1,
+              0,
+              3
+            ],
+            "removed_tokens": [
+              "stars ",
+              "galaxy ",
+              "orbit"
+            ],
+            "k": 3,
+            "original_score": 0.5637203454971313,
+            "score_after_deletion": 0.528911828994751,
+            "score_drop": 0.03480851650238037,
+            "random_removed_token_indices": [
+              0,
+              2,
+              3
+            ],
+            "random_score_after_deletion": 0.5587611198425293,
+            "random_score_drop": 0.004959225654602051,
+            "note": "Descriptive single-case perturbation check with one seeded random comparator; not a causal effect, significance test, or proof of faithfulness. Deletion can change grammar and model truncation."
+          }
+        }
+      },
+      "threshold": 0.05,
+      "meets_threshold": true,
+      "in_recorded_ground_truth": null
+    }
+  ],
+  "prediction_work": {
+    "requested_rows": 120,
+    "unique_texts_evaluated": 19,
+    "model_batch_calls": 7
+  },
+  "interpretation": "Local input influence for this frozen model and masking scheme; not causal importance, scientific truth, or interaction values."
+}
