@@ -1,0 +1,203 @@
+---
+title: "Autoencoder Representations and Explainable Reconstruction"
+subtitle: "AstroConcepts NLP: Individual Final Report"
+author: "Olabode Ajayi"
+date: "Fall 2026"
+header-includes:
+  - \usepackage{caption}
+  - \captionsetup[figure]{labelformat=empty}
+output:
+  html_document:
+    toc: true
+  pdf_document:
+    toc: true
+---
+
+**Focus:** representation learning and explainability\
+**Source branch:** `autoencoder_2026-11-30`\
+**Analyzed revision:** `801a65b` (December 7, 2026)\
+**Report structure:** Follows the seven items in the individual-report instruction.
+
+The report uses experiment metrics and figures recorded on the requested branch. It distinguishes Olabode's Git-attributed prototype and edits from the later shared implementation. The LIME/SHAP case outputs are explicitly labeled as integration examples, not model-quality results.
+
+# 1. Introduction
+
+**Project overview.** AstroConcepts NLP studies how to assign Unified Astronomy Thesaurus (UAT) concepts to astronomy-paper titles and abstracts. A paper can have several concepts, so the shared prediction problem is multi-label. Alongside classification, the project explores compact text representations and explanations that make model behavior easier to inspect.
+
+The common data workflow uses the adsabs/SciX_UAT_keywords corpus with fixed splits: 16,475 training, 1,899 validation, and 3,328 test records across 1,864 observed concepts. The autoencoder run recorded its own scope: 16,475 training records and 3,328 held-out test records, with a 1,648-record reconstruction-validation subset reserved from training before preprocessing. Its model-selection validation is distinct from the separate 1,899-record shared validation split.
+
+## Outline of the shared work
+
+| Shared work area | Purpose in the project |
+|---|---|
+| Data preparation and EDA | Create fixed data splits and examine label frequency, text length, and multi-label distribution. |
+| Classical baselines | Train TF-IDF-based Naive Bayes and logistic-regression multi-label classifiers. |
+| Recurrent models | Train and evaluate LSTM/GRU text classifiers, including reproducible Group B runs. |
+| Transformer model | Fine-tune AstroBERT for UAT concept prediction. |
+| Representation and XAI | Train 2D/32D autoencoders on SVD text vectors and generate LIME/SHAP explanations. |
+| Integration and demonstration | Use a workflow driver, prediction tools, a Streamlit demonstration, and automated tests to make the components usable. |
+
+The autoencoder and XAI results below concern reconstruction of text features. They do not measure whether the classifiers predict the correct UAT concepts.
+
+# 2. Algorithm Background and Equations
+
+The experiment first maps a paper into a sparse TF-IDF vector, reduces it with Truncated SVD to 300 components, and normalizes each row to unit L2 length. The autoencoder learns a bottleneck representation of that numerical vector. The encoder uses two ReLU hidden layers (1,024 and 256 units) and a linear latent layer; the decoder mirrors those layers and reconstructs the 300-component input.
+
+Let $x$ be one normalized SVD vector, $z$ the learned latent representation, and $\hat{x}$ the reconstruction:
+
+$$
+z = f_\theta(x) \in \mathbb{R}^{d}; \quad \hat{x} = g_\phi(z), \quad \text{where } d \text{ is 2 or 32}.
+$$
+
+The model minimizes mean squared reconstruction error over $N$ papers and $D=300$ SVD features:
+
+$$
+L_{\mathrm{MSE}} = \frac{1}{N D} \sum_i \sum_j (x_{ij} - \hat{x}_{ij})^2.
+$$
+
+The direct 2D model learns $d=2$. The 32D model learns $d=32$ and is projected to 2D with UMAP for visualization; UMAP is not part of the reconstruction objective. The 32D projector is fit on training data and then applied to held-out documents.
+
+## How the local explanation methods work
+
+For LIME, the code masks selected token positions, scores the perturbed text with the frozen model, and fits a locally weighted simple surrogate. For this autoencoder example, the score is scalar reconstruction MSE, so the code uses LIME tabular regression on binary token-presence masks. Its local objective can be summarized as:
+
+$$
+g_x = \operatorname*{argmin}_g \left[ \sum_i \pi_x(z_i) (f(z_i) - g(z_i))^2 + \Omega(g) \right].
+$$
+
+For SHAP, a text masker replaces token segments and the permutation explainer attributes the selected output to each token relative to its masked-text baseline:
+
+$$
+f(x) = \phi_0 + \sum_j \phi_j.
+$$
+
+Here $f(x)$ is reconstruction MSE, not a concept probability. Positive attribution raises the explained output relative to the baseline; negative attribution lowers it. The LIME and SHAP explanations are local and do not establish causal relationships. Background for these methods is cited in [1]-[4].
+
+# 3. Olabode's Individual Work in Detail
+
+The most direct code evidence is the first autoencoder visualizer committed in `5144d94` (the commit includes a Copilot co-author trailer). Its file header identifies it as Group D work. The initial prototype uses `load_data("train")`, fits TF-IDF with up to 10,000 terms, reduces the vectors to 300 dimensions with Truncated SVD, and trains a direct 2D bottleneck. Its encoder/decoder widths are 512 and 128; it uses Adam with learning rate 0.001, MSE loss, batch size 64, 30 epochs, and random seed 42. It colors the embedding by a frequent training label and saves a latent-space plot. This initial version has no held-out reconstruction evaluation or validation-based early stopping.
+
+## Recorded contribution history
+
+| Commit | Recorded evidence | How this report treats it |
+|---|---|---|
+| `5144d94` | Project restructure and initial `scripts/05_autoencoder_viz.py`; 89 token-bearing source lines in the committed prototype. | Directly attributed prototype and project organization; co-authorship is noted. |
+| `0e0f90c` | One-line device-reporting addition to the visualizer. | Directly attributed follow-up edit. |
+| `3ef085c` | One-line autoencoder documentation clarity/formatting edit. | Directly attributed documentation edit. |
+| `801a65b` | Merge of main into `autoencoder_2026-11-30`. | Branch integration, not a new modeling result. |
+
+**How the final branch code works.** `src/astroconcepts/autoencoder.py` packages the configurable model, train/validation loop, early stopping, projector, and reusable inference bundle. `scripts/05_autoencoder_viz.py` runs the TF-IDF/SVD experiment, evaluates the direct 2D and main 32D models, and writes metrics and figures. `src/astroconcepts/explain.py` implements the local explanation interfaces; `scripts/06_lime_shap.py` exposes them as a command-line workflow; `inference.py` and `predict.py` load saved models for scoring.
+
+**Attribution boundary.** The modular autoencoder, explainability, inference code, and experiment artifacts first appear together in commit `09f5332`, authored as `Ubuntu` on the EC2 host. The report explains that final shared implementation and its results, but does not attribute every line or experiment to Olabode. That separation is necessary because Git does not identify a human author for the EC2-authored commit.
+
+# 4. Results
+
+## Autoencoder Reconstruction
+
+The full-data experiment used 10,000 TF-IDF features, 300 SVD components, hidden dimensions (1,024, 256), batch size 64, a maximum of 60 epochs, patience 6, learning rate 0.001, and seed 42. The recorded run used CUDA. SVD explained variance was 34.72%. The table reports validation-selected epochs and held-out test reconstruction errors; lower MSE means a closer reconstruction of the normalized SVD vector.
+
+| Measure | Direct 2D AE | 32D AE + UMAP |
+|---|---:|---:|
+| Best validation MSE (epoch) | 0.002441 (25) | 0.000947 (19) |
+| Held-out test mean MSE | 0.002440 | 0.000948 |
+| Held-out test median MSE | 0.002458 | 0.000894 |
+| Held-out test 95th percentile MSE | 0.003495 | 0.001659 |
+| Test papers | 3,328 | 3,328 |
+
+The 32D model reduced mean held-out reconstruction MSE by 61.1% relative to the direct 2D model. This supports greater reconstruction fidelity for the larger bottleneck in this experiment; it does not establish improved UAT classification accuracy.
+
+![Figure 1. Training and reconstruction-validation MSE versus epoch. Both models learn lower reconstruction loss; the 32D model reaches a lower validation floor. The plotted validation curves are the model-selection signal.](figures/report-000.png){width=90%}
+
+## Direct 2D Latent Space
+
+Each point represents a held-out test paper, colored by its dominant true UAT label. The direct 2D model packs many documents into a dense central region, with some concept colors more dispersed. This is a visual diagnostic of representation structure, not a measured class-separation score. Latent axes have no direct physical units.
+
+![Figure 2. Direct 2D autoencoder representation on the held-out test set; color denotes the dominant true label for display.](figures/report-002.png){width=90%}
+
+## 32D Representation Projected with UMAP
+
+The 32D model retains more capacity for reconstruction. UMAP maps those learned vectors into a 2D view; the projector is fitted on training records only and transforms held-out records. The visible regions are qualitative and may overlap across concepts. This figure should not be read as a classifier confusion matrix or as evidence that UMAP itself improves prediction.
+
+![Figure 3. Held-out 32D latent vectors projected into two display dimensions with the train-fitted UMAP transformer.](figures/report-004.png){width=90%}
+
+## LIME and SHAP Integration Cases
+
+The branch includes one packaged integration example per autoencoder variant, using the text "Galaxy evolution and star formation in molecular clouds." Both cases have no ground-truth labels and are explicitly marked as explanation-behavior checks, not performance evaluations. The table reports the explained reconstruction target, LIME local surrogate diagnostics, and SHAP additivity accounting for these examples.
+
+| Variant | Target MSE | LIME weighted R2 | LIME abs. error | SHAP baseline | SHAP sum(phi) | SHAP residual |
+|---|---:|---:|---:|---:|---:|---:|
+| 2D | 0.049941 | 0.297 | 0.004341 | 0.009403 | 0.040539 | 6.9e-18 |
+| 32D | 0.050806 | 0.328 | 0.004346 | 0.009644 | 0.041162 | 0 |
+
+LIME R-squared measures fit of the local surrogate near the example; it is not test accuracy. SHAP residual measures how closely baseline plus token attributions reconstructs that one model output; it is not a faithfulness score. These values must not be compared to the full-data reconstruction MSE table as if they were the same evaluation.
+
+The figures below show all four per-case autoencoder outputs (2D/32D by LIME/SHAP) and all four autoencoder-specific aggregate plots present in the branch. The aggregate artifacts state that each model-method aggregate covers one named case, so they are not population-level explanations.
+
+## 2D Autoencoder Local Explanations
+
+For the 2D example, the LIME view assigns positive local influence to "star," "Galaxy," and "formation" and negative influence to "in." The SHAP view ranks "evolution," "star," and "formation" highest. Differences are expected because LIME fits a local surrogate while SHAP uses an additive attribution baseline; both explain reconstruction MSE, not a UAT class.
+
+![Figure 4. LIME token contributions for the 2D model integration case. Positive signed influence increases the local surrogate reconstruction error; negative influence lowers it.](figures/report-006.png){width=90%}
+
+![Figure 5. SHAP token contributions for the same 2D case. The decomposition is relative to the masked-text baseline and is local to this one sentence.](figures/report-008.png){width=90%}
+
+## 32D Autoencoder Local Explanations
+
+For the 32D example, the largest positive LIME contributions are "star," "molecular," and "Galaxy"; SHAP ranks "Galaxy," "star," and "molecular" highest. These signed influences indicate how each explainer locally attributes the scalar reconstruction error under its token-masking procedure. They do not show that those words cause an astronomical concept prediction.
+
+![Figure 6. LIME token contributions for the 32D model integration case; local weighted R-squared is 0.328.](figures/report-010.png){width=90%}
+
+![Figure 7. SHAP token contributions for the same 32D case. Baseline plus token attributions reconstructs the recorded output to numerical precision.](figures/report-012.png){width=90%}
+
+## 2D Aggregate Influence Outputs
+
+These branch artifacts summarize mean absolute token influence for the single named 2D integration case. Absolute values show attribution magnitude, not direction; the per-case signed plots above retain positive and negative signs. Because the manifest reports one case, these charts are not global estimates across the test set.
+
+![Figure 8. Mean absolute LIME token influence for the 2D autoencoder, aggregated over one named integration case.](figures/report-014.png){width=90%}
+
+![Figure 9. Mean absolute SHAP token influence for the same 2D case. Magnitude rankings differ from signed per-case views because sign is removed.](figures/report-016.png){width=90%}
+
+## 32D Aggregate Influence Outputs
+
+The 32D aggregate charts use the same one-case scope. LIME gives the largest absolute influence to "star" and "molecular"; SHAP gives the largest magnitude to "Galaxy" and "star." These rankings are a concise view of this particular sentence and reconstruction target only.
+
+![Figure 10. Mean absolute LIME token influence for the 32D model, aggregated over one named integration case.](figures/report-018.png){width=90%}
+
+![Figure 11. Mean absolute SHAP token influence for the same 32D case.](figures/report-020.png){width=90%}
+
+# 5. Summary, Lessons, and Future Improvements
+
+**Results.** The 32D representation achieves mean held-out reconstruction MSE 0.000948, compared with 0.002440 for the direct 2D model, a 61.1% reduction. The compact 2D representation is directly inspectable; the larger representation reconstructs the normalized SVD input more accurately in this run. Neither result measures concept-classification F1 or correctness.
+
+**What I learned from the work.** Compression quality depends on latent capacity; a 2D map is convenient for viewing but can discard information. Validation separation and train-only preprocessing matter for a fair reconstruction comparison. Explainability must target a clearly stated model output: the examples here explain reconstruction error, not UAT labels. LIME and SHAP can produce different token rankings without either being a causal explanation.
+
+**Future improvements.** Run explanation cases across a representative sample of real held-out papers and report aggregate uncertainty; evaluate stability across random seeds; compare additional latent dimensions and projection methods; test whether the learned representation improves a downstream classifier using held-out macro-F1 and ranking metrics; and document the authorship/provenance of each shared code contribution in Git.
+
+# 6. Code-Origin Calculation and Source Note
+
+The linked public repository was checked as a possible source because it contains an autoencoder exercise and LIME/SHAP teaching materials. The audit pinned it to commit `b8dc515a41607fc11a14b155677926303c16e82e` and compared the nine delivered Python files (production code plus tests; blank and comment-only lines excluded) against 17 relevant Python files and five extracted notebook code-cell sets. It found 129 exact token-normalized line occurrences among 2,395 analyzed lines. No exact matching block of three or more lines was found. The matches were imports, standard control-flow syntax, common PyTorch training calls, and other short idioms; they do not prove copying.
+
+Conservative application of the requested formula, treating every exact line match as copied even though most are generic:
+
+$$
+\frac{\text{source lines} - \text{modified source lines}}{\text{source lines} + \text{unmatched project lines}} \times 100
+= \frac{129 - 0}{129 + 2{,}266} \times 100 = 5.39\%.
+$$
+
+Thus 5.39% is a conservative textual-overlap ceiling for the one linked repository, not a confirmed plagiarism or source-copy percentage. Manual review found no substantive copied block; confirmed code copied from that repository is 0 lines. This comparison does not scan every internet source and cannot establish that all unmatched lines were personally written by Olabode. Git history attributes the expanded shared implementation to an EC2 `Ubuntu` commit. No root `LICENSE` file was present in the linked repository at the analyzed revision, so it is cited as educational background and no code from it is reproduced.
+
+The method descriptions and similarity result are references for transparency; the project source snapshot in the companion Code folder remains sourced from `autoencoder_2026-11-30`.
+
+# 7. References
+
+[1] G. E. Hinton and R. R. Salakhutdinov, "Reducing the dimensionality of data with neural networks," *Science*, vol. 313, no. 5786, pp. 504-507, 2006. doi: [10.1126/science.1127647](https://doi.org/10.1126/science.1127647).
+
+[2] M. T. Ribeiro, S. Singh, and C. Guestrin, "Why Should I Trust You? Explaining the Predictions of Any Classifier," in *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2016, pp. 1135-1144. doi: [10.1145/2939672.2939778](https://doi.org/10.1145/2939672.2939778).
+
+[3] S. M. Lundberg and S.-I. Lee, "A Unified Approach to Interpreting Model Predictions," in *Advances in Neural Information Processing Systems 30*, 2017.
+
+[4] A. Jafari, *NLP: lecture materials*, GitHub repository, branch `master`, commit `b8dc515a41607fc11a14b155677926303c16e82e`, accessed December 8, 2026. Relevant background: `06-Intro_NN/Class Ex/Class-Ex-Lecture6.py` (autoencoder exercise), `10-Explainability/README.md`, LIME/SHAP lecture scripts, and `10-Explainability/Lecture Code/Notebooks/`. <https://github.com/amir-jafari/NLP/tree/b8dc515a41607fc11a14b155677926303c16e82e>. The repository is cited for concepts; the line audit above found no substantial copied code block.
+
+[5] AstroConcepts NLP project, `AUTOENCODER.md`, `EXPLAINABILITY.md`, `src/astroconcepts/autoencoder.py`, and `src/astroconcepts/explain.py`, branch `autoencoder_2026-11-30`, revision `801a65b`. Experiment metrics: `reports/metrics/autoencoder_metrics.json`; explanation fixtures: `reports/validation/all_model_explanations/`.
+
+All 11 autoencoder and autoencoder-specific explanation figures, along with the reported summary tables, appear in the report body. No result figures or tables are placed in an appendix.

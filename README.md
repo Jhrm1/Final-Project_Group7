@@ -49,17 +49,23 @@ Each member has a dedicated folder with `Code/` and
 `Individual-Final-Project-Report/` subfolders, following the course
 instructions:
 
-- [Olabode Ajayi](olabode-ajayi-individual-project/)
+- [Olabode Ajayi](olabode-ajayi-individual-project/) -
+  [report PDF](olabode-ajayi-individual-project/Individual-Final-Project-Report/olabode-ajayi-final-project.pdf),
+  [editable report](olabode-ajayi-individual-project/Individual-Final-Project-Report/olabode-ajayi-final-project.Rmd),
+  [code snapshot](olabode-ajayi-individual-project/Code/README.md)
 - [Hesham Mushtaq](hesham-mushtaq-individual-project/)
 - [Jael Rojas Miquel](jael-rojas-miquel-individual-project/)
 - [Kaipu Liu](kaipu-liu-individual-project/)
 
-The individual folders are scaffolds for personal contributions. Keep the
+The individual folders hold each member's personal contributions. Keep the
 shared application in the top-level `Code/`; place only that member's own
 project code in their individual `Code/` folder. Each report folder expects a
-single PDF named `firstname-lastname-final-project.pdf`. No individual code or
-report files were provided, so the folders currently contain upload
-instructions rather than copied code or fabricated reports.
+single PDF named `firstname-lastname-final-project.pdf`. Olabode's individual
+folder now contains an autoencoder/explainability code snapshot from
+`autoencoder_2026-11-30` and his report PDF. The report distinguishes
+Git-attributed changes from shared code, explains the model and XAI methods
+with equations, includes the autoencoder-specific results and figures, and
+provides a scoped code-overlap calculation against the cited public reference.
 
 ## Project links and QR codes
 
