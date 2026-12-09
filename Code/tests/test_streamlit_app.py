@@ -21,28 +21,35 @@ from scripts.streamlit_app import (
 
 def test_model_comparison_reads_nested_baselines_and_handles_missing_metrics(tmp_path):
     path = tmp_path / "baseline_metrics.json"
+    bert_path = tmp_path / "bert_metrics.json"
     data = {"models": {
         "naive_bayes": {"metrics": {"accuracy": 0.123456}},
         "logistic_regression": {"metrics": {"precision@1": 0.75}},
     }}
     path.write_text(json.dumps(data), encoding="utf-8")
+    bert_path.write_text(json.dumps({"model": {"metrics": {
+        "accuracy": 0.005108, "recall@5": 0.50203,
+    }}}), encoding="utf-8")
 
-    comparison = load_model_comparison(path).set_index("Metric")
+    comparison = load_model_comparison(path, bert_path).set_index("Metric")
     assert comparison.shape == (11, 3)
-    assert comparison.loc["accuracy"].tolist() == ["0.1235", "N/A", "0.0000"]
-    assert comparison.loc["precision@1"].tolist() == ["N/A", "0.7500", "0.0498"]
-    assert comparison.loc["recall@5", "astroBERT (Fine-tuned)"] == "0.0606"
+    assert comparison.loc["accuracy"].tolist() == ["0.1235", "N/A", "0.0051"]
+    assert comparison.loc["precision@1"].tolist() == ["N/A", "0.7500", "N/A"]
+    assert comparison.loc["recall@5", "astroBERT (Fine-tuned)"] == "0.5020"
     chart = _comparison_chart_data(comparison.reset_index())
     accuracy = chart[chart["Metric"] == "accuracy"].set_index("Model")["Score"]
     assert accuracy.to_dict() == {
         "Naive Bayes": 0.1235,
-        "astroBERT (Fine-tuned)": 0.0,
+        "astroBERT (Fine-tuned)": 0.0051,
     }
 
     data["models"]["naive_bayes"]["metrics"]["accuracy"] = 0.9
     path.write_text(json.dumps(data), encoding="utf-8")
-    assert load_model_comparison(path).loc[0, "Naive Bayes"] == "0.9000"
-    assert _comparison_chart_data(load_model_comparison(path)).iloc[0]["Score"] == 0.9
+    bert_path.write_text(json.dumps({"model": {"metrics": {"accuracy": 0.8}}}), encoding="utf-8")
+    updated = load_model_comparison(path, bert_path)
+    assert updated.loc[0, "Naive Bayes"] == "0.9000"
+    assert updated.loc[0, "astroBERT (Fine-tuned)"] == "0.8000"
+    assert _comparison_chart_data(updated).iloc[0]["Score"] == 0.9
 
 
 @pytest.mark.parametrize("data", [
@@ -53,9 +60,22 @@ def test_model_comparison_reads_nested_baselines_and_handles_missing_metrics(tmp
 ])
 def test_model_comparison_rejects_malformed_data(tmp_path, data):
     path = tmp_path / "baseline_metrics.json"
+    bert_path = tmp_path / "bert_metrics.json"
     path.write_text(json.dumps(data), encoding="utf-8")
+    bert_path.write_text('{"model": {"metrics": {}}}', encoding="utf-8")
     with pytest.raises(ValueError):
-        load_model_comparison(path)
+        load_model_comparison(path, bert_path)
+
+
+@pytest.mark.parametrize("data", [{}, {"model": []}, {"model": {}},
+                                  {"model": {"metrics": {"accuracy": None}}}])
+def test_model_comparison_rejects_malformed_astrobert_metrics(tmp_path, data):
+    baseline_path = tmp_path / "baseline_metrics.json"
+    bert_path = tmp_path / "bert_metrics.json"
+    baseline_path.write_text('{"models": {}}', encoding="utf-8")
+    bert_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_model_comparison(baseline_path, bert_path)
 
 
 def test_combine_paper_text_accepts_either_field_and_preserves_training_order():
@@ -84,7 +104,8 @@ def test_prediction_details_use_ranked_scores_and_simulated_keyword_overlap():
     rows = prediction_detail_rows(
         "EXOPLANET atmosphere transmission spectroscopy", concepts, scores
     )
-    assert len(rows) == 5
+    assert len(rows) == 6
+    assert rows[-1]["UAT Concept"] == "Nebulae"
     assert rows[0] == {
         "Rank": 1,
         "UAT Concept": "Exoplanet atmospheres",

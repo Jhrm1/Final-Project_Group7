@@ -52,8 +52,8 @@ def test_model_comparison_tab_is_available_before_submission():
     comparison = app.dataframe[0].value
     assert comparison.shape == (11, 4)
     assert comparison.loc[0, "Metric"] == "accuracy"
-    assert comparison.loc[0, "astroBERT (Fine-tuned)"] == "0.0000"
-    assert any("historical" in warning.value for warning in app.warning)
+    assert comparison.loc[0, "astroBERT (Fine-tuned)"] == "0.0051"
+    assert any("bert_metrics.json" in caption.value for caption in app.tabs[1].caption)
     charts = app.get("vega_lite_chart")
     assert len(charts) == 1
     spec = json.loads(charts[0].proto.spec)
@@ -73,7 +73,7 @@ def test_model_comparison_tab_reports_missing_and_invalid_files(tmp_path):
 
     app = AppTest.from_file(str(script)).run()
     assert not app.exception
-    assert any("Could not load baseline metrics" in error.value for error in app.error)
+    assert any("Could not load comparison metrics" in error.value for error in app.error)
     assert not app.dataframe
 
     metrics_dir = tmp_path / "reports" / "metrics"
@@ -81,8 +81,62 @@ def test_model_comparison_tab_reports_missing_and_invalid_files(tmp_path):
     (metrics_dir / "baseline_metrics.json").write_text("{", encoding="utf-8")
     app.run()
     assert not app.exception
-    assert any("Could not load baseline metrics" in error.value for error in app.error)
+    assert any("Could not load comparison metrics" in error.value for error in app.error)
     assert not app.dataframe
+
+    (metrics_dir / "baseline_metrics.json").write_text('{"models": {}}', encoding="utf-8")
+    app.run()
+    assert not app.exception
+    assert any("bert_metrics.json" in error.value for error in app.error)
+    assert not app.dataframe
+
+    (metrics_dir / "bert_metrics.json").write_text('{"model": {"metrics": {}}}', encoding="utf-8")
+    app.run()
+    assert not app.exception
+    assert not app.error
+    assert any("No comparison metrics are available to plot" in info.value for info in app.info)
+    assert not app.get("vega_lite_chart")
+
+
+@pytest.mark.parametrize(
+    ("example", "title", "abstract_start"),
+    [
+        ("CMB lensing", "A new cosmological constraint from CMB lensing",
+         "We analyze cosmic microwave background lensing"),
+        ("Star formation", "Star formation and feedback in a nearby galaxy",
+         "Using radio interferometry we map molecular clouds"),
+    ],
+)
+def test_streamlit_examples_are_editable_and_use_the_predictor(
+    tmp_path, monkeypatch, example, title, abstract_start
+):
+    predictor = FakePredictor()
+    autoencoder = FakeAutoencoder()
+    monkeypatch.setattr(inference_module, "load_predictor", lambda *args, **kwargs: predictor)
+    monkeypatch.setattr(
+        autoencoder_module.AutoencoderBundle,
+        "load",
+        classmethod(lambda cls, artifact_dir, device="cpu": autoencoder),
+    )
+    monkeypatch.setenv("ASTROCONCEPTS_AUTOENCODER_DIR", str(tmp_path / "autoencoder"))
+    app = AppTest.from_file(str(PROJECT_ROOT / "scripts" / "streamlit_app.py")).run()
+
+    next(button for button in app.button if button.label == f"Load {example} example").click().run()
+    assert not app.exception
+    assert app.text_input(key="paper_title").value == title
+    abstract = app.text_area(key="paper_abstract").value
+    assert abstract.startswith(abstract_start)
+    app.text_input(key="paper_title").set_value(title + " edited")
+    next(button for button in app.button if button.label == "Analyze paper").click().run()
+    assert not app.exception
+    assert not app.error
+    assert predictor.inputs == [[f"{title} edited {abstract}"]]
+    assert autoencoder.inputs == predictor.inputs
+    assert app.tabs[0].dataframe[0].value.iloc[0]["Source"] == "AstroBERT"
+
+    next(button for button in app.button if button.label == f"Load {example} example").click().run()
+    assert app.text_input(key="paper_title").value == title
+    assert app.session_state.get("paper_analysis") is None
 
 
 def test_streamlit_paper_submission_and_explanations_end_to_end(tmp_path, monkeypatch):

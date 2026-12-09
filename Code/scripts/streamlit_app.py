@@ -28,24 +28,23 @@ COMPARISON_METRICS = (
     "precision@1", "recall@1", "precision@3", "recall@3",
     "precision@5", "recall@5",
 )
-HISTORICAL_ASTROBERT_METRICS = {
-    "accuracy": 0.0,
-    "micro_precision": 0.0,
-    "micro_recall": 0.0,
-    "micro_f1": 0.0,
-    "macro_f1": 0.0,
-    "precision@1": 0.0498,
-    "recall@1": 0.0110,
-    "precision@3": 0.0512,
-    "recall@3": 0.0368,
-    "precision@5": 0.0493,
-    "recall@5": 0.0606,
+PAPER_EXAMPLES = {
+    "CMB lensing": (
+        "A new cosmological constraint from CMB lensing",
+        "We analyze cosmic microwave background lensing to constrain cosmology and dark energy. "
+        "The power spectrum is consistent with the standard cosmological model.",
+    ),
+    "Star formation": (
+        "Star formation and feedback in a nearby galaxy",
+        "Using radio interferometry we map molecular clouds and star formation in a nearby galaxy. "
+        "Stellar feedback drives galaxy evolution and regulates star formation.",
+    ),
 }
 
 
-def load_model_comparison(path: Path) -> pd.DataFrame:
-    """Load current baseline scores alongside Jael's historical AstroBERT scores."""
-    with path.open(encoding="utf-8") as file:
+def load_model_comparison(baseline_path: Path, astrobert_path: Path) -> pd.DataFrame:
+    """Load evaluation scores for the baselines and AstroBERT."""
+    with baseline_path.open(encoding="utf-8") as file:
         data = json.load(file)
     if not isinstance(data, dict) or not isinstance(data.get("models"), dict):
         raise ValueError("Expected a JSON object containing a 'models' object.")
@@ -57,10 +56,18 @@ def load_model_comparison(path: Path) -> pd.DataFrame:
             raise ValueError(f"Expected '{model_name}' and its 'metrics' to be objects.")
         baseline_metrics.append(model.get("metrics", {}))
 
+    with astrobert_path.open(encoding="utf-8") as file:
+        astrobert_data = json.load(file)
+    if not isinstance(astrobert_data, dict) or not isinstance(astrobert_data.get("model"), dict):
+        raise ValueError(f"Expected a 'model' object in {astrobert_path}.")
+    astrobert_metrics = astrobert_data["model"].get("metrics")
+    if not isinstance(astrobert_metrics, dict):
+        raise ValueError(f"Expected a 'model.metrics' object in {astrobert_path}.")
+
     rows = []
     for metric in COMPARISON_METRICS:
         values = []
-        for metrics in (*baseline_metrics, HISTORICAL_ASTROBERT_METRICS):
+        for metrics in (*baseline_metrics, astrobert_metrics):
             if metric not in metrics:
                 values.append("N/A")
                 continue
@@ -87,65 +94,70 @@ def _comparison_chart_data(comparison: pd.DataFrame) -> pd.DataFrame:
 def _render_model_comparison() -> None:
     st.header("Model comparison")
     st.caption(
-        "Baseline scores come from reports/metrics/baseline_metrics.json and are "
-        "rounded to four decimal places; missing metrics are shown as N/A."
+        "Baseline scores come from reports/metrics/baseline_metrics.json; AstroBERT "
+        "scores come from reports/metrics/bert_metrics.json. Values are rounded "
+        "to four decimal places; missing metrics are shown as N/A."
     )
-    st.warning(
-        "The AstroBERT column contains historical values manually transcribed in "
-        "Jael's comparison script, not the current bert_metrics.json results. "
-        "Runs or data splits may differ, so the columns may not be directly comparable."
+    st.caption(
+        "These are aggregate evaluation metrics, not predictions for the submitted "
+        "paper. Confirm that runs and data splits match before comparing models."
     )
-    path = PROJECT_ROOT / "reports" / "metrics" / "baseline_metrics.json"
+    metrics_dir = PROJECT_ROOT / "reports" / "metrics"
     try:
-        comparison = load_model_comparison(path)
+        comparison = load_model_comparison(
+            metrics_dir / "baseline_metrics.json", metrics_dir / "bert_metrics.json"
+        )
     except (OSError, UnicodeError, ValueError) as error:
-        st.error(f"Could not load baseline metrics from {path}: {error}")
+        st.error(f"Could not load comparison metrics: {error}")
         return
     table_options = {}
     if "alt" in inspect.signature(st.dataframe).parameters:
         table_options["alt"] = (
             "Eleven evaluation metrics for Naive Bayes and logistic regression "
-            "alongside historical AstroBERT scores."
+            "alongside AstroBERT evaluation scores."
         )
     st.dataframe(comparison, hide_index=True, **table_options)
 
     st.subheader("Metric comparison")
     st.caption(
         "Bars show the rounded table values. Missing scores are omitted; "
-        "zero scores remain in the table. AstroBERT scores are historical."
+        "zero scores remain in the table."
     )
     chart_options = {}
     if "alt" in inspect.signature(st.vega_lite_chart).parameters:
         chart_options["alt"] = (
-            "Model scores by metric, comparing current baselines with historical AstroBERT."
+            "Evaluation scores by metric for the baseline models and AstroBERT."
         )
     chart_data = _comparison_chart_data(comparison)
-    score_domain = [
-        float(min(0.0, chart_data["Score"].min())),
-        float(max(1.0, chart_data["Score"].max())),
-    ]
-    st.vega_lite_chart(
-        chart_data,
-        {
-            "mark": "bar",
-            "height": 500,
-            "encoding": {
-                "y": {"field": "Metric", "type": "nominal", "sort": list(COMPARISON_METRICS)},
-                "yOffset": {"field": "Model", "type": "nominal"},
-                "x": {
-                    "field": "Score", "type": "quantitative", "title": "Score",
-                    "stack": None, "scale": {"domain": score_domain},
+    if chart_data.empty:
+        st.info("No comparison metrics are available to plot.")
+    else:
+        score_domain = [
+            float(min(0.0, chart_data["Score"].min())),
+            float(max(1.0, chart_data["Score"].max())),
+        ]
+        st.vega_lite_chart(
+            chart_data,
+            {
+                "mark": "bar",
+                "height": 500,
+                "encoding": {
+                    "y": {"field": "Metric", "type": "nominal", "sort": list(COMPARISON_METRICS)},
+                    "yOffset": {"field": "Model", "type": "nominal"},
+                    "x": {
+                        "field": "Score", "type": "quantitative", "title": "Score",
+                        "stack": None, "scale": {"domain": score_domain},
+                    },
+                    "color": {"field": "Model", "type": "nominal"},
+                    "tooltip": [
+                        {"field": "Metric", "type": "nominal"},
+                        {"field": "Model", "type": "nominal"},
+                        {"field": "Score", "type": "quantitative", "format": ".4f"},
+                    ],
                 },
-                "color": {"field": "Model", "type": "nominal"},
-                "tooltip": [
-                    {"field": "Metric", "type": "nominal"},
-                    {"field": "Model", "type": "nominal"},
-                    {"field": "Score", "type": "quantitative", "format": ".4f"},
-                ],
             },
-        },
-        **chart_options,
-    )
+            **chart_options,
+        )
     st.subheader("LIME, SHAP and bias")
     st.markdown(
         "**LIME** tests small changes to a paper's text to show which words "
@@ -205,13 +217,12 @@ def prediction_detail_rows(
     text: str,
     concepts: Sequence[str],
     scores: dict[str, float],
-    limit: int = 5,
 ) -> list[dict[str, Any]]:
-    """Describe the highest-ranked predictions using simulated keyword overlap."""
+    """Describe ranked predictions using simulated keyword overlap."""
     ignored_words = {"and", "or", "of", "in", "the", "a", "to", "for", "with", "on", "by", "at"}
     text_lower = text.lower()
     rows = []
-    for rank, concept in enumerate(concepts[:limit], start=1):
+    for rank, concept in enumerate(concepts, start=1):
         keywords = [word.strip("(),.-/") for word in concept.lower().split()]
         matches = [
             word for word in keywords
@@ -522,7 +533,7 @@ def _render_prediction_details(analysis: dict[str, Any]) -> None:
     table_options = {}
     if "alt" in inspect.signature(st.dataframe).parameters:
         table_options["alt"] = (
-            "Top predicted astronomy concepts with AstroBERT scores and keyword overlap."
+            "Predicted astronomy concepts with AstroBERT scores and keyword overlap."
         )
     st.dataframe(
         pd.DataFrame(analysis["prediction_details"]),
@@ -532,8 +543,7 @@ def _render_prediction_details(analysis: dict[str, Any]) -> None:
     )
     st.caption(
         f"Total predicted labels: {analysis['predicted_label_count']} | "
-        f"Saved model threshold: {analysis['prediction_threshold']:.3f}. "
-        "The table shows up to five suggestions."
+        f"Saved model threshold: {analysis['prediction_threshold']:.3f}."
     )
     if analysis["predicted_label_count"] == 0:
         st.info("No score met the threshold; the highest-scoring concept is shown as a fallback.")
@@ -738,16 +748,38 @@ def main() -> None:
         _render_model_comparison()
 
 
+def _load_paper_example(name: str) -> None:
+    title, abstract = PAPER_EXAMPLES[name]
+    st.session_state["paper_title"] = title
+    st.session_state["paper_abstract"] = abstract
+    st.session_state.pop("paper_analysis", None)
+    st.session_state.pop("paper_explanation", None)
+
+
 def _render_paper_assistant(astrobert_dir: str, autoencoder_dir: str, device: str) -> None:
+    st.caption("Load an example, or enter your own paper below.")
+    example_columns = st.columns(len(PAPER_EXAMPLES))
+    for column, name in zip(example_columns, PAPER_EXAMPLES):
+        with column:
+            st.button(f"Load {name} example", on_click=_load_paper_example, args=(name,))
+
     with st.form("paper_input"):
         st.caption("Enter a paper title, an abstract, or both.")
-        title = st.text_input("Paper title", placeholder="e.g. Atmospheres of transiting exoplanets")
+        title = st.text_input(
+            "Paper title", key="paper_title", placeholder="e.g. Atmospheres of transiting exoplanets"
+        )
         abstract = st.text_area(
             "Abstract",
+            key="paper_abstract",
             height=190,
             placeholder="Paste the paper abstract here...",
         )
-        submitted = st.form_submit_button("Analyze paper", use_container_width=True)
+        button_options = (
+            {"width": "stretch"}
+            if "width" in inspect.signature(st.form_submit_button).parameters
+            else {"use_container_width": True}
+        )
+        submitted = st.form_submit_button("Analyze paper", **button_options)
 
     if submitted:
         st.session_state.pop("paper_analysis", None)

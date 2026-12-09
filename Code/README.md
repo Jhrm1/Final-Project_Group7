@@ -56,7 +56,7 @@ The chat-style demonstration accepts a paper title, an abstract, or both (at
 least one is required), then:
 
 1. Shows the saved AstroBERT model's threshold-selected UAT concept names and
-   a ranked table of up to five scores with simulated keyword overlap.
+   a ranked table of scores with simulated keyword overlap.
 2. Places the same paper on the autoencoder's learned 2D map, displays its
    top AstroBERT suggestions for context, and describes its reconstruction
    relative to held-out papers.
@@ -76,6 +76,10 @@ or reconstruction. Reconstruction describes compression fit and does not
 explain or predict UAT concepts. Title-only or
 abstract-only submissions use only the text provided; the app does not fetch
 the missing text, and predictions may be less reliable than with both fields.
+Use the CMB lensing and star formation example buttons to fill the form, edit
+the text if desired, and select **Analyze paper**. The resulting concepts and
+scores come from the selected AstroBERT checkpoint, not the illustrative
+rule-plus-logistic-regression outputs.
 
 The app is not publicly deployed. The Streamlit QR code above opens these setup
 instructions, not an online chatbot. To try the app, run it locally after
@@ -107,13 +111,13 @@ does not save the paper or explanation outputs to report files. Longer abstracts
 can take more time because SHAP evaluates masked versions of the text.
 
 The **Model comparison** tab works without loading models. It reads Naive Bayes
-and logistic regression scores from `reports/metrics/baseline_metrics.json` on
-each rerun and displays the 11 metrics from Jael's comparison script, rounded
+and logistic regression scores from `reports/metrics/baseline_metrics.json` and
+AstroBERT scores from `reports/metrics/bert_metrics.json` on each rerun. It
+displays the 11 metrics from Jael's comparison script, rounded
 to four decimals; missing metrics appear as `N/A` and are omitted from the
-grouped comparison chart below the table. The AstroBERT column uses
-the historical, manually transcribed values in that script, **not** the newer
-scores in `reports/metrics/bert_metrics.json`. The runs or splits may differ,
-so do not assume the columns are directly comparable. The tab also briefly
+grouped comparison chart below the table. These aggregate metrics do not produce
+paper-specific predictions. Runs or splits may differ, so do not assume the
+columns are directly comparable. The tab also briefly
 explains LIME, SHAP, and why aggregate performance scores cannot establish bias.
 After generating explanations for a submitted paper in the Paper assistant tab,
 the comparison tab also shows the same LIME and SHAP word-influence graphs for
